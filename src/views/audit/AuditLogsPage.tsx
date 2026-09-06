@@ -5,7 +5,7 @@ import { useDispatch, useSelector } from "react-redux";
 import { Badge } from "../../components/ui/badge";
 import { Card, CardContent } from "../../components/ui/card";
 import { Input } from "../../components/ui/input";
-import LoadingPage from "../../components/ui/loading-page";
+import PageSkeleton from "../../components/ui/page-skeleton";
 import {
   Select,
   SelectContent,
@@ -21,11 +21,12 @@ import {
   setAuditLogsLoading,
 } from "../../redux/slices/magazineSlice";
 import type { RootState } from "../../redux/store";
+import { PageHeader } from "../../components/admin/PageHeader";
+import { badgeClassFor, statusBadgeClass } from "../../lib/status-colors";
+
 const AuditLogsPage = () => {
   const dispatch = useDispatch();
-  const { auditLogs } = useSelector(
-    (state: RootState) => state.magazine
-  );
+  const { auditLogs } = useSelector((state: RootState) => state.magazine);
 
   const [searchQuery, setSearchQuery] = useState("");
   const [actionFilter, setActionFilter] = useState("all");
@@ -59,42 +60,30 @@ const AuditLogsPage = () => {
   const filteredLogs = auditLogs.filter(
     (log) =>
       log.action.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      log.actor?.display_name?.toLowerCase().includes(searchQuery.toLowerCase())
+      log.actor?.display_name
+        ?.toLowerCase()
+        .includes(searchQuery.toLowerCase()),
   );
 
   const getActionBadge = (action: string) => {
-    const actionColors: Record<string, string> = {
-      create: "bg-green-500",
-      update: "bg-blue-500",
-      delete: "bg-red-500",
-      publish: "bg-purple-500",
-      approve: "bg-emerald-500",
-      reject: "bg-orange-500",
-    };
-
     const actionType = action.split(".")[0];
     return (
-      <Badge
-        className={`${actionColors[actionType] || "bg-gray-500"} text-white`}
-      >
+      <Badge className={badgeClassFor(statusBadgeClass, actionType)}>
         {action}
       </Badge>
     );
   };
 
   if (loading && auditLogs.length === 0) {
-    return <LoadingPage />;
+    return <PageSkeleton variant="table" />;
   }
 
   return (
-    <div className="p-6 space-y-6">
-      {/* Header */}
-      <div>
-        <h1 className="text-3xl font-bold">Audit Logs</h1>
-        <p className="text-muted-foreground">
-          Track all system activities and changes
-        </p>
-      </div>
+    <div className="space-y-6">
+      <PageHeader
+        title="Audit Logs"
+        subtitle="Track all system activities and changes"
+      />
 
       {/* Filters */}
       <Card>

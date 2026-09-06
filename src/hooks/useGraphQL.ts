@@ -1,10 +1,11 @@
 import { useQuery, useMutation, useLazyQuery } from "@apollo/client/react";
 import { toast } from "react-toastify";
-import { useAppDispatch } from "@/redux/hooks";
+import { useAppDispatch, useAppSelector } from "@/redux/hooks";
 import {
   setCredentials,
   clearCredentials,
   setError,
+  selectRefreshToken,
   type User,
 } from "@/redux/slices/authSlice";
 import {
@@ -113,7 +114,7 @@ export const useGetMember = (id: number) => {
 
 export const useGetMembers = (
   filter?: MemberFilterInput,
-  pagination?: PaginationInput
+  pagination?: PaginationInput,
 ) => {
   return useQuery<GetMembersQuery>(GET_MEMBERS, {
     variables: { filter, pagination },
@@ -143,7 +144,7 @@ export const useCreateMember = () => {
         toast.error(`Failed to create member: ${error.message}`);
       },
       refetchQueries: ["GetMembers"],
-    }
+    },
   );
 
   const handleCreateMember = async (input: CreateMemberInput) => {
@@ -170,7 +171,7 @@ export const useUpdateMember = () => {
         toast.error(`Failed to update member: ${error.message}`);
       },
       refetchQueries: ["GetMembers"],
-    }
+    },
   );
 
   const handleUpdateMember = async (input: UpdateMemberInput) => {
@@ -197,7 +198,7 @@ export const useDeleteMember = () => {
         toast.error(`Failed to delete member: ${error.message}`);
       },
       refetchQueries: ["GetMembers"],
-    }
+    },
   );
 
   const handleDeleteMember = async (id: number) => {
@@ -326,7 +327,7 @@ export const useCreateFamily = () => {
         toast.error(`Failed to create family: ${error.message}`);
       },
       refetchQueries: ["GetFamilies"],
-    }
+    },
   );
 
   const handleCreateFamily = async (input: CreateFamilyInput) => {
@@ -353,7 +354,7 @@ export const useUpdateFamily = () => {
         toast.error(`Failed to update family: ${error.message}`);
       },
       refetchQueries: ["GetFamilies"],
-    }
+    },
   );
 
   const handleUpdateFamily = async (input: UpdateFamilyInput) => {
@@ -380,7 +381,7 @@ export const useDeleteFamily = () => {
         toast.error(`Failed to delete family: ${error.message}`);
       },
       refetchQueries: ["GetFamilies"],
-    }
+    },
   );
 
   const handleDeleteFamily = async (id: number) => {
@@ -414,7 +415,7 @@ export const useCreateRole = () => {
         toast.error(`Failed to create role: ${error.message}`);
       },
       refetchQueries: ["GetRoles"],
-    }
+    },
   );
 
   const handleCreateRole = async (input: CreateRoleInput) => {
@@ -441,7 +442,7 @@ export const useUpdateRole = () => {
         toast.error(`Failed to update role: ${error.message}`);
       },
       refetchQueries: ["GetRoles"],
-    }
+    },
   );
 
   const handleUpdateRole = async (input: UpdateRoleInput) => {
@@ -468,7 +469,7 @@ export const useDeleteRole = () => {
         toast.error(`Failed to delete role: ${error.message}`);
       },
       refetchQueries: ["GetRoles"],
-    }
+    },
   );
 
   const handleDeleteRole = async (id: number) => {
@@ -502,7 +503,7 @@ export const useCreateStatus = () => {
         toast.error(`Failed to create status: ${error.message}`);
       },
       refetchQueries: ["GetStatuses"],
-    }
+    },
   );
 
   const handleCreateStatus = async (input: CreateStatusInput) => {
@@ -529,7 +530,7 @@ export const useUpdateStatus = () => {
         toast.error(`Failed to update status: ${error.message}`);
       },
       refetchQueries: ["GetStatuses"],
-    }
+    },
   );
 
   const handleUpdateStatus = async (input: UpdateStatusInput) => {
@@ -556,7 +557,7 @@ export const useDeleteStatus = () => {
         toast.error(`Failed to delete status: ${error.message}`);
       },
       refetchQueries: ["GetStatuses"],
-    }
+    },
   );
 
   const handleDeleteStatus = async (id: number) => {
@@ -598,7 +599,7 @@ export const useCreateProfession = () => {
         toast.error(`Failed to create profession: ${error.message}`);
       },
       refetchQueries: ["GetProfessions"],
-    }
+    },
   );
 
   const handleCreateProfession = async (input: CreateProfessionInput) => {
@@ -625,7 +626,7 @@ export const useUpdateProfession = () => {
         toast.error(`Failed to update profession: ${error.message}`);
       },
       refetchQueries: ["GetProfessions"],
-    }
+    },
   );
 
   const handleUpdateProfession = async (input: UpdateProfessionInput) => {
@@ -652,7 +653,7 @@ export const useDeleteProfession = () => {
         toast.error(`Failed to delete profession: ${error.message}`);
       },
       refetchQueries: ["GetProfessions"],
-    }
+    },
   );
 
   const handleDeleteProfession = async (id: number) => {
@@ -694,7 +695,7 @@ export const useCreateLocation = () => {
         toast.error(`Failed to create location: ${error.message}`);
       },
       refetchQueries: ["GetLocations"],
-    }
+    },
   );
 
   const handleCreateLocation = async (input: CreateLocationInput) => {
@@ -721,7 +722,7 @@ export const useUpdateLocation = () => {
         toast.error(`Failed to update location: ${error.message}`);
       },
       refetchQueries: ["GetLocations"],
-    }
+    },
   );
 
   const handleUpdateLocation = async (input: UpdateLocationInput) => {
@@ -748,7 +749,7 @@ export const useDeleteLocation = () => {
         toast.error(`Failed to delete location: ${error.message}`);
       },
       refetchQueries: ["GetLocations"],
-    }
+    },
   );
 
   const handleDeleteLocation = async (id: number) => {
@@ -817,7 +818,7 @@ export const useLogin = () => {
             accessToken: loginResponse.token,
             refreshToken: loginResponse.refreshToken ?? "",
             user: loginResponse.user as User,
-          })
+          }),
         );
 
         toast.success("Login successful!");
@@ -850,32 +851,37 @@ export const useLogin = () => {
 
 export const useLogout = () => {
   const dispatch = useAppDispatch();
+  const refreshToken = useAppSelector(selectRefreshToken);
   const [logout, { loading }] = useMutation<any>(LOGOUT, {
     onCompleted: () => {
-      // Clear stored authentication data
-      localStorage.removeItem("authToken");
-      localStorage.removeItem("user");
-
-      // Dispatch to Redux store
       dispatch(clearCredentials());
-
       toast.success("Logged out successfully");
     },
     onError: (error) => {
+      // Still clear local session if the server call fails
+      dispatch(clearCredentials());
       dispatch(setError(error.message));
       toast.error(`Logout failed: ${error.message}`);
     },
   });
 
   const handleLogout = async () => {
+    const refresh_token =
+      refreshToken ||
+      localStorage.getItem("refresh_token") ||
+      sessionStorage.getItem("refresh_token");
+
     try {
-      dispatch(setError(null)); // Clear any previous errors
-      await logout({ variables: { input: {} } });
+      dispatch(setError(null));
+      if (refresh_token) {
+        await logout({ variables: { input: { refresh_token } } });
+      } else {
+        dispatch(clearCredentials());
+        toast.success("Logged out successfully");
+      }
     } catch (error) {
       console.error("Error logging out:", error);
       // Even if logout fails on server, clear local data
-      localStorage.removeItem("authToken");
-      localStorage.removeItem("user");
       dispatch(clearCredentials());
     }
   };
@@ -1010,7 +1016,7 @@ export const usePromoteMinistryLeader = () => {
       onError: (error) => {
         toast.error(`Failed to promote ministry leader: ${error.message}`);
       },
-    }
+    },
   );
 
   const handlePromoteMinistryLeader = async (input: any) => {

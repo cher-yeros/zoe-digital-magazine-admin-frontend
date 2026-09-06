@@ -8,13 +8,13 @@ import {
 } from "@tabler/icons-react";
 import { useEffect, useState } from "react";
 import { useDispatch } from "react-redux";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { Card, CardContent } from "../../components/ui/card";
 import { Input } from "../../components/ui/input";
-import LoadingPage from "../../components/ui/loading-page";
+import PageSkeleton from "../../components/ui/page-skeleton";
 import {
   Select,
   SelectContent,
@@ -35,17 +35,34 @@ import {
   setFilters,
 } from "../../redux/slices/magazineSlice";
 import { useAppSelector } from "../../redux/hooks";
+import { getRoleName, selectCurrentUser } from "../../redux/slices/authSlice";
+import { PageHeader } from "../../components/admin/PageHeader";
+import { badgeClassFor, statusBadgeClass } from "../../lib/status-colors";
 
 const ArticlesListPage = () => {
   const navigate = useNavigate();
   const dispatch = useDispatch();
+  const [searchParams] = useSearchParams();
   const { articles, filters } = useAppSelector((state) => state.magazine);
-
-  const [searchQuery, setSearchQuery] = useState(filters.searchQuery || "");
-  const [statusFilter, setStatusFilter] = useState(filters.status || "all");
-  const [categoryFilter, setCategoryFilter] = useState(
-    filters.category || "all"
+  const user = useAppSelector(selectCurrentUser);
+  const canCreateArticles = ["contributor", "editor"].includes(
+    getRoleName(user).toLowerCase(),
   );
+
+  const statusFromUrl = searchParams.get("status");
+  const [searchQuery, setSearchQuery] = useState(filters.searchQuery || "");
+  const [statusFilter, setStatusFilter] = useState(
+    statusFromUrl || filters.status || "all",
+  );
+  const [categoryFilter, setCategoryFilter] = useState(
+    filters.category || "all",
+  );
+
+  useEffect(() => {
+    if (statusFromUrl) {
+      setStatusFilter(statusFromUrl);
+    }
+  }, [statusFromUrl]);
 
   // GraphQL Query
   const { data, loading, refetch } = useQuery<GetArticlesResult>(GET_ARTICLES, {
@@ -108,40 +125,31 @@ const ArticlesListPage = () => {
   };
 
   const getStatusBadge = (status: string) => {
-    const statusColors: Record<string, string> = {
-      draft: "bg-gray-500",
-      submitted: "bg-blue-500",
-      in_review: "bg-yellow-500",
-      rejected: "bg-red-500",
-      approved: "bg-green-500",
-      scheduled: "bg-purple-500",
-      published: "bg-emerald-500",
-    };
-
     return (
-      <Badge className={`${statusColors[status] || "bg-gray-500"} text-white`}>
+      <Badge className={badgeClassFor(statusBadgeClass, status)}>
         {status.replace("_", " ").toUpperCase()}
       </Badge>
     );
   };
 
   if (loading && articles.length === 0) {
-    return <LoadingPage />;
+    return <PageSkeleton variant="list" />;
   }
 
   return (
-    <div className="p-6 space-y-6">
-      {/* Header */}
-      <div className="flex justify-between items-center">
-        <div>
-          <h1 className="text-3xl font-bold">Articles</h1>
-          <p className="text-muted-foreground">Manage your magazine articles</p>
-        </div>
-        <Button onClick={() => navigate("/admin/articles/new")}>
-          <IconPlus className="mr-2 h-4 w-4" />
-          New Article
-        </Button>
-      </div>
+    <div className="space-y-6">
+      <PageHeader
+        title="Articles"
+        subtitle="Manage your magazine articles"
+        actions={
+          canCreateArticles ? (
+            <Button onClick={() => navigate("/admin/articles/new")}>
+              <IconPlus className="mr-2 h-4 w-4" />
+              New Article
+            </Button>
+          ) : undefined
+        }
+      />
 
       {/* Filters */}
       <Card>
@@ -213,12 +221,18 @@ const ArticlesListPage = () => {
                         {article.current_revision?.title || "Untitled"}
                       </h3>
                       {getStatusBadge(
-                        article.current_revision?.status || "draft"
+                        article.current_revision?.status || "draft",
                       )}
                       {article.featured && (
                         <Badge variant="outline" className="bg-yellow-100">
                           Featured
                         </Badge>
+                      )}
+                      {article.is_anonymous && (
+                        <Badge variant="outline">Anonymous</Badge>
+                      )}
+                      {article.comments_enabled === false && (
+                        <Badge variant="outline">Comments off</Badge>
                       )}
                     </div>
 
@@ -228,7 +242,15 @@ const ArticlesListPage = () => {
                     </p>
 
                     <div className="flex items-center gap-4 text-sm text-muted-foreground">
-                      <span>By {article.author?.display_name}</span>
+                      <span>
+                        By{" "}
+                        {article.is_anonymous
+                          ? "Anonymous"
+                          : article.author?.display_name}
+                        {article.is_anonymous && article.author?.display_name
+                          ? ` (${article.author.display_name})`
+                          : ""}
+                      </span>
                       <span>•</span>
                       <span>
                         Created{" "}
@@ -240,7 +262,7 @@ const ArticlesListPage = () => {
                           <span>
                             Published{" "}
                             {new Date(
-                              article.current_revision.published_at
+                              article.current_revision.published_at,
                             ).toLocaleDateString()}
                           </span>
                         </>

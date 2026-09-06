@@ -9,6 +9,7 @@ export interface User {
   bio?: string;
   avatar_url?: string;
   is_active: boolean;
+  email_verified?: boolean;
   created_at?: string;
   role: {
     id: string;
@@ -45,6 +46,8 @@ export interface Article {
   id: string;
   slug: string;
   featured: boolean;
+  is_anonymous: boolean;
+  comments_enabled: boolean;
   metadata?: Record<string, any>;
   created_at: string;
   updated_at: string;
@@ -64,7 +67,17 @@ export interface Category {
   name: string;
   slug: string;
   description?: string;
+  status: "pending" | "approved" | "rejected";
+  created_by?: string;
+  reviewed_by?: string;
+  reviewed_at?: string;
+  rejection_reason?: string;
   created_at: string;
+  creator?: {
+    id: string;
+    display_name: string;
+    email?: string;
+  };
 }
 
 export interface Issue {
@@ -273,7 +286,7 @@ const magazineSlice = createSlice({
     },
     updateCategory: (state, action: PayloadAction<Category>) => {
       const index = state.categories.findIndex(
-        (c) => c.id === action.payload.id
+        (c) => c.id === action.payload.id,
       );
       if (index !== -1) {
         state.categories[index] = action.payload;
@@ -281,7 +294,7 @@ const magazineSlice = createSlice({
     },
     removeCategory: (state, action: PayloadAction<string>) => {
       state.categories = state.categories.filter(
-        (c) => c.id !== action.payload
+        (c) => c.id !== action.payload,
       );
     },
 
@@ -357,7 +370,7 @@ const magazineSlice = createSlice({
     setNotifications: (state, action: PayloadAction<Notification[]>) => {
       state.notifications = action.payload;
       state.unreadNotificationsCount = action.payload.filter(
-        (n) => !n.read
+        (n) => !n.read,
       ).length;
     },
     addNotification: (state, action: PayloadAction<Notification>) => {
@@ -368,7 +381,7 @@ const magazineSlice = createSlice({
     },
     markNotificationRead: (state, action: PayloadAction<string>) => {
       const notification = state.notifications.find(
-        (n) => n.id === action.payload
+        (n) => n.id === action.payload,
       );
       if (notification && !notification.read) {
         notification.read = true;
@@ -406,7 +419,7 @@ const magazineSlice = createSlice({
     },
     setFilters: (
       state,
-      action: PayloadAction<Partial<MagazineState["filters"]>>
+      action: PayloadAction<Partial<MagazineState["filters"]>>,
     ) => {
       state.filters = { ...state.filters, ...action.payload };
     },

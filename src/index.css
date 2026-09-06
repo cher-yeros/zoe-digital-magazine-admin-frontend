@@ -4,10 +4,13 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
+  --radius-sm: calc(var(--radius) - 2px);
+  --radius-md: var(--radius);
+  --radius-lg: calc(var(--radius) + 2px);
   --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+  --font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-heading: "Outfit", "Plus Jakarta Sans", system-ui, sans-serif;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -39,112 +42,117 @@
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
+  --color-brand-navy: var(--brand-navy);
+  --color-spark-gold: var(--spark-gold);
+  --color-spark-sidebar: var(--spark-sidebar-bg);
 }
 
 :root {
-  --radius: 0.625rem;
+  --radius: 0.5rem;
 
-  /* Gotera Youth Brand Colors - Light Theme */
-  --background: #fafafa;
-  --foreground: #171717;
+  /* Zoe Magazine — deep navy Soft UI (light) */
+  --brand-navy: #0b1f3a;
+  --brand-navy-dark: #061428;
+  --brand-navy-light: #1a3a5c;
+  --spark-gold: #c9a23a;
+  --spark-gold-light: #d4b04a;
+  --spark-sidebar-bg: #061428;
+
+  /* Aliases kept for existing class references */
+  --spark-green: var(--brand-navy);
+  --spark-green-dark: var(--brand-navy-dark);
+  --spark-green-light: var(--brand-navy-light);
+
+  --background: #f4f6f9;
+  --foreground: #1e293b;
   --card: #ffffff;
-  --card-foreground: #171717;
+  --card-foreground: #1e293b;
   --popover: #ffffff;
-  --popover-foreground: #171717;
+  --popover-foreground: #1e293b;
 
-  /* Primary Blue */
-  --primary: #3b82f6;
-  --primary-foreground: #eff6ff;
+  --primary: #0b1f3a;
+  --primary-foreground: #ffffff;
 
-  /* Secondary Purple */
-  --secondary: #a855f7;
-  --secondary-foreground: #faf5ff;
+  --secondary: #c9a23a;
+  --secondary-foreground: #1a2e24;
 
-  /* Accent Purple */
-  --accent: #f3e8ff;
-  --accent-foreground: #581c87;
+  --accent: #e8eef6;
+  --accent-foreground: #0b1f3a;
 
-  /* Muted Colors */
-  --muted: #f5f5f5;
-  --muted-foreground: #737373;
+  --muted: #e8edf4;
+  --muted-foreground: #5c6b7a;
 
-  /* Destructive */
-  --destructive: #ef4444;
+  --destructive: #f43f5e;
   --destructive-foreground: #ffffff;
 
-  /* Borders and Inputs */
-  --border: #e5e5e5;
-  --input: #e5e5e5;
-  --ring: #3b82f6;
+  --border: #d5dde8;
+  --input: #d5dde8;
+  --ring: #0b1f3a;
 
-  /* Chart Colors */
-  --chart-1: #3b82f6;
-  --chart-2: #a855f7;
-  --chart-3: #22c55e;
+  --chart-1: #0b1f3a;
+  --chart-2: #c9a23a;
+  --chart-3: #3b82f6;
   --chart-4: #f59e0b;
-  --chart-5: #ef4444;
+  --chart-5: #f43f5e;
 
-  /* Sidebar Colors */
-  --sidebar: #ffffff;
-  --sidebar-foreground: #171717;
-  --sidebar-primary: #3b82f6;
-  --sidebar-primary-foreground: #eff6ff;
-  --sidebar-accent: #f3e8ff;
-  --sidebar-accent-foreground: #581c87;
-  --sidebar-border: #e5e5e5;
-  --sidebar-ring: #3b82f6;
+  --sidebar: #061428;
+  --sidebar-foreground: #ffffff;
+  --sidebar-primary: #c9a23a;
+  --sidebar-primary-foreground: #1a2e24;
+  --sidebar-accent: rgba(255, 255, 255, 0.08);
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: rgba(255, 255, 255, 0.1);
+  --sidebar-ring: #c9a23a;
+
+  --heading-color: #0b1f3a;
+  --header-height: 74px;
+  --sidebar-width: 280px;
 }
 
 .dark {
-  /* Gotera Youth Brand Colors - Dark Theme */
-  --background: #0a0a0a;
-  --foreground: #fafafa;
-  --card: #171717;
-  --card-foreground: #fafafa;
-  --popover: #171717;
-  --popover-foreground: #fafafa;
+  /* Zoe Magazine — deep navy Soft UI (dark) */
+  --background: #0a1018;
+  --foreground: #d8e0ec;
+  --card: #121a26;
+  --card-foreground: #eef2f8;
+  --popover: #121a26;
+  --popover-foreground: #eef2f8;
 
-  /* Primary Blue - Darker */
-  --primary: #60a5fa;
-  --primary-foreground: #172554;
+  --primary: #6b9bd1;
+  --primary-foreground: #0a1018;
 
-  /* Secondary Purple - Darker */
-  --secondary: #c084fc;
-  --secondary-foreground: #3b0764;
+  --secondary: #d4b04a;
+  --secondary-foreground: #0a1018;
 
-  /* Accent Purple - Darker */
-  --accent: #6b21a8;
-  --accent-foreground: #f3e8ff;
+  --accent: #182433;
+  --accent-foreground: #eef2f8;
 
-  /* Muted Colors - Darker */
-  --muted: #262626;
-  --muted-foreground: #a3a3a3;
+  --muted: #182433;
+  --muted-foreground: #8a9aaf;
 
-  /* Destructive */
-  --destructive: #ef4444;
+  --destructive: #fb7185;
   --destructive-foreground: #ffffff;
 
-  /* Borders and Inputs - Darker */
-  --border: #262626;
-  --input: #262626;
-  --ring: #60a5fa;
+  --border: #1c2a3d;
+  --input: #1c2a3d;
+  --ring: #6b9bd1;
 
-  /* Chart Colors - Darker */
-  --chart-1: #60a5fa;
-  --chart-2: #c084fc;
-  --chart-3: #22c55e;
-  --chart-4: #f59e0b;
-  --chart-5: #ef4444;
+  --chart-1: #6b9bd1;
+  --chart-2: #d4b04a;
+  --chart-3: #60a5fa;
+  --chart-4: #fbbf24;
+  --chart-5: #fb7185;
 
-  /* Sidebar Colors - Darker */
-  --sidebar: #171717;
-  --sidebar-foreground: #fafafa;
-  --sidebar-primary: #60a5fa;
-  --sidebar-primary-foreground: #172554;
-  --sidebar-accent: #6b21a8;
-  --sidebar-accent-foreground: #f3e8ff;
-  --sidebar-border: #262626;
-  --sidebar-ring: #60a5fa;
+  --sidebar: #061428;
+  --sidebar-foreground: #ffffff;
+  --sidebar-primary: #c9a23a;
+  --sidebar-primary-foreground: #1a2e24;
+  --sidebar-accent: rgba(255, 255, 255, 0.08);
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: rgba(255, 255, 255, 0.1);
+  --sidebar-ring: #c9a23a;
+
+  --heading-color: #eef2f8;
 }
 
 @layer base {
@@ -152,8 +160,24 @@
     @apply border-border outline-ring/50;
   }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background text-foreground font-sans antialiased;
+    font-size: 0.9375rem;
+    line-height: 1.6;
     overflow: hidden;
+    height: 100%;
+  }
+  html,
+  #root {
+    height: 100%;
+  }
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-family: var(--font-heading);
+    letter-spacing: -0.02em;
   }
 }
 
@@ -182,50 +206,57 @@
     animation: shake 0.6s ease-in-out;
   }
 
-  /* Gotera Youth Brand Utilities */
   .bg-brand-gradient {
-    background: linear-gradient(135deg, #3b82f6 0%, #a855f7 100%);
+    background: linear-gradient(
+      115deg,
+      #0b1f3a,
+      color-mix(in srgb, #0b1f3a, #c9a23a 42%)
+    );
   }
 
   .bg-brand-gradient-reverse {
-    background: linear-gradient(135deg, #a855f7 0%, #3b82f6 100%);
+    background: linear-gradient(135deg, #c9a23a 0%, #0b1f3a 100%);
   }
 
   .bg-brand-subtle {
-    background: linear-gradient(135deg, #eff6ff 0%, #faf5ff 100%);
+    background: linear-gradient(135deg, #e8eef6 0%, #f4f6f9 100%);
   }
 
   .text-brand-gradient {
-    background: linear-gradient(135deg, #3b82f6 0%, #a855f7 100%);
+    background: linear-gradient(135deg, #0b1f3a 0%, #c9a23a 100%);
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
     background-clip: text;
   }
 
   .border-brand-gradient {
-    border-image: linear-gradient(135deg, #3b82f6 0%, #a855f7 100%) 1;
+    border-image: linear-gradient(135deg, #0b1f3a 0%, #c9a23a 100%) 1;
   }
 
   .shadow-brand {
-    box-shadow: 0 4px 14px 0 rgba(59, 130, 246, 0.15);
+    box-shadow: 0 4px 14px 0 rgb(11 31 58 / 0.12);
   }
 
   .shadow-brand-lg {
-    box-shadow: 0 10px 25px -3px rgba(59, 130, 246, 0.1),
-      0 4px 6px -2px rgba(59, 130, 246, 0.05);
+    box-shadow:
+      0 10px 25px -3px rgb(11 31 58 / 0.1),
+      0 4px 6px -2px rgb(11 31 58 / 0.05);
   }
 
   .hover-brand-glow:hover {
-    box-shadow: 0 0 20px rgba(59, 130, 246, 0.3);
+    box-shadow: 0 0 20px rgb(11 31 58 / 0.22);
     transition: box-shadow 0.3s ease;
   }
 
   .focus-brand-ring:focus {
-    outline: 2px solid #3b82f6;
+    outline: 2px solid #0b1f3a;
     outline-offset: 2px;
   }
 
-  /* Shimmer Animation for Loading States */
+  .font-heading {
+    font-family: var(--font-heading);
+  }
+
   @keyframes shimmer {
     0% {
       background-position: -200% 0;
@@ -238,4 +269,235 @@
   .animate-shimmer {
     animation: shimmer 2s infinite;
   }
+
+  @keyframes sidebar-map-scroll {
+    0% {
+      background-position: 0% 0%;
+    }
+    100% {
+      background-position: 100% 100%;
+    }
+  }
+
+  .sidebar-map-bg {
+    background-image: url("/assets/img/bg/bg-15.png");
+    background-size: 220%;
+    animation: sidebar-map-scroll 110s linear infinite;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .sidebar-map-bg {
+      animation: none;
+    }
+  }
+}
+
+/* Article body writer (TipTap) — restore styles Tailwind preflight strips */
+.article-editor-shell {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: #fff;
+}
+
+.article-editor-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.125rem;
+  padding: 0.5rem 0.625rem;
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in srgb, var(--muted) 55%, white);
+}
+
+.article-editor-bubble {
+  display: flex;
+  align-items: center;
+  gap: 0.125rem;
+  padding: 0.25rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: #fff;
+  box-shadow: 0 8px 24px rgb(11 31 58 / 0.12);
+}
+
+.article-editor-shell .ProseMirror {
+  min-height: 22rem;
+  max-height: min(62vh, 40rem);
+  overflow-y: auto;
+  padding: 1.25rem 1.35rem 2rem;
+  outline: none !important;
+  border: none !important;
+  box-shadow: none !important;
+  caret-color: var(--brand-navy);
+  color: var(--foreground);
+  font-size: 1.025rem;
+  line-height: 1.75;
+}
+
+.article-editor-shell .tiptap,
+.article-editor-shell [data-testid="editor-content"],
+.article-editor-shell > div:last-child {
+  border: none;
+  outline: none;
+}
+
+.article-editor-shell .ProseMirror:focus,
+.article-editor-shell .ProseMirror:focus-visible,
+.article-editor-shell .ProseMirror-focused {
+  outline: none !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+.article-editor-shell .ProseMirror > * + * {
+  margin-top: 0.85em;
+}
+
+.article-editor-shell .ProseMirror p {
+  margin: 0;
+  border: none;
+  outline: none;
+}
+
+.article-editor-shell .ProseMirror h1,
+.article-editor-shell .ProseMirror h2,
+.article-editor-shell .ProseMirror h3,
+.article-editor-shell .ProseMirror h4 {
+  font-family: var(--font-heading);
+  color: var(--heading-color);
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  margin: 1.35em 0 0.45em;
+  border: none;
+  outline: none;
+}
+
+.article-editor-shell .ProseMirror h1:first-child,
+.article-editor-shell .ProseMirror h2:first-child,
+.article-editor-shell .ProseMirror h3:first-child,
+.article-editor-shell .ProseMirror h4:first-child {
+  margin-top: 0;
+}
+
+.article-editor-shell .ProseMirror h1 {
+  font-size: 2rem;
+}
+
+.article-editor-shell .ProseMirror h2 {
+  font-size: 1.55rem;
+}
+
+.article-editor-shell .ProseMirror h3 {
+  font-size: 1.25rem;
+}
+
+.article-editor-shell .ProseMirror h4 {
+  font-size: 1.1rem;
+}
+
+.article-editor-shell .ProseMirror ul,
+.article-editor-shell .ProseMirror ol {
+  margin: 0.5em 0;
+  padding-left: 1.5rem;
+  border: none;
+}
+
+.article-editor-shell .ProseMirror ul {
+  list-style-type: disc;
+}
+
+.article-editor-shell .ProseMirror ol {
+  list-style-type: decimal;
+}
+
+.article-editor-shell .ProseMirror li {
+  margin: 0.3em 0;
+  padding-left: 0.15rem;
+  border: none;
+  outline: none;
+}
+
+.article-editor-shell .ProseMirror li p {
+  margin: 0;
+}
+
+.article-editor-shell .ProseMirror ul ul {
+  list-style-type: circle;
+}
+
+.article-editor-shell .ProseMirror ul ul ul {
+  list-style-type: square;
+}
+
+.article-editor-shell .ProseMirror blockquote {
+  margin: 1em 0;
+  padding: 0.35rem 0 0.35rem 1rem;
+  border: none;
+  border-left: 3px solid var(--spark-gold);
+  color: var(--muted-foreground);
+  font-style: italic;
+}
+
+.article-editor-shell .ProseMirror a.article-link,
+.article-editor-shell .ProseMirror a {
+  color: var(--brand-navy);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.article-editor-shell .ProseMirror img.article-image,
+.article-editor-shell .ProseMirror img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 1.25rem 0;
+  border-radius: 0.5rem;
+  border: none;
+}
+
+.article-editor-shell .ProseMirror code {
+  font-size: 0.9em;
+  padding: 0.15em 0.35em;
+  border-radius: 0.25rem;
+  background: var(--muted);
+  border: none;
+}
+
+.article-editor-shell .ProseMirror pre {
+  margin: 1em 0;
+  padding: 0.9rem 1rem;
+  overflow-x: auto;
+  border-radius: 0.5rem;
+  background: #0b1f3a;
+  color: #eef2f8;
+  border: none;
+}
+
+.article-editor-shell .ProseMirror pre code {
+  padding: 0;
+  background: transparent;
+  color: inherit;
+}
+
+.article-editor-shell .ProseMirror hr {
+  margin: 1.5rem 0;
+  border: none;
+  border-top: 1px solid var(--border);
+}
+
+.article-editor-shell .ProseMirror p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+  color: var(--muted-foreground);
+  opacity: 0.75;
+}
+
+.article-editor-shell .ProseMirror ::selection {
+  background: color-mix(in srgb, var(--spark-gold) 28%, transparent);
 }

@@ -1,56 +1,95 @@
-// Theme configuration for Gotera Youth Member Management
+// Theme configuration for Zoe Digital Magazine Admin (deep navy Soft UI)
+
 export const brandColors = {
-  // Primary Blue Colors
+  navy: {
+    50: "#e8eef6",
+    100: "#d5dde8",
+    200: "#b8c4d6",
+    300: "#6b9bd1",
+    400: "#1a3a5c",
+    500: "#0b1f3a",
+    600: "#061428",
+    700: "#05101f",
+    800: "#040c18",
+    900: "#030910",
+    950: "#0a1018",
+  },
+
+  // Alias: primary scale used as "green" historically
+  green: {
+    50: "#e8eef6",
+    100: "#d5dde8",
+    200: "#b8c4d6",
+    300: "#6b9bd1",
+    400: "#1a3a5c",
+    500: "#0b1f3a",
+    600: "#061428",
+    700: "#05101f",
+    800: "#040c18",
+    900: "#030910",
+    950: "#0a1018",
+  },
+
+  gold: {
+    50: "#fbf6e8",
+    100: "#f5ecc8",
+    200: "#ead89a",
+    300: "#d4b04a",
+    400: "#c9a23a",
+    500: "#b8912f",
+    600: "#9a7a28",
+    700: "#7a6120",
+    800: "#5c4918",
+    900: "#3d3110",
+  },
+
   blue: {
-    50: "#eff6ff",
-    100: "#dbeafe",
-    200: "#bfdbfe",
-    300: "#93c5fd",
-    400: "#60a5fa",
-    500: "#3b82f6", // Primary blue
-    600: "#2563eb",
-    700: "#1d4ed8",
-    800: "#1e40af",
-    900: "#1e3a8a",
-    950: "#172554",
+    50: "#e8eef6",
+    100: "#d5dde8",
+    200: "#b8c4d6",
+    300: "#6b9bd1",
+    400: "#1a3a5c",
+    500: "#0b1f3a",
+    600: "#061428",
+    700: "#05101f",
+    800: "#040c18",
+    900: "#030910",
+    950: "#0a1018",
   },
 
-  // Secondary Purple Colors
   purple: {
-    50: "#faf5ff",
-    100: "#f3e8ff",
-    200: "#e9d5ff",
-    300: "#d8b4fe",
-    400: "#c084fc",
-    500: "#a855f7", // Primary purple
-    600: "#9333ea",
-    700: "#7c3aed",
-    800: "#6b21a8",
-    900: "#581c87",
-    950: "#3b0764",
+    50: "#fbf6e8",
+    100: "#f5ecc8",
+    200: "#ead89a",
+    300: "#d4b04a",
+    400: "#c9a23a",
+    500: "#b8912f",
+    600: "#9a7a28",
+    700: "#7a6120",
+    800: "#5c4918",
+    900: "#3d3110",
+    950: "#1a2e24",
   },
 
-  // Neutral Colors
   neutral: {
-    50: "#fafafa",
-    100: "#f5f5f5",
-    200: "#e5e5e5",
-    300: "#d4d4d4",
-    400: "#a3a3a3",
-    500: "#737373",
-    600: "#525252",
-    700: "#404040",
-    800: "#262626",
-    900: "#171717",
-    950: "#0a0a0a",
+    50: "#f4f6f9",
+    100: "#e8edf4",
+    200: "#d5dde8",
+    300: "#b8c4d6",
+    400: "#8a9aaf",
+    500: "#5c6b7a",
+    600: "#475569",
+    700: "#1e293b",
+    800: "#1c2a3d",
+    900: "#121a26",
+    950: "#0a1018",
   },
 
-  // Semantic Colors
   success: {
-    50: "#f0fdf4",
-    500: "#22c55e",
-    600: "#16a34a",
-    700: "#15803d",
+    50: "#eef5f1",
+    500: "#0d9f6e",
+    600: "#0b7a54",
+    700: "#065f42",
   },
 
   warning: {
@@ -61,71 +100,67 @@ export const brandColors = {
   },
 
   error: {
-    50: "#fef2f2",
-    500: "#ef4444",
-    600: "#dc2626",
-    700: "#b91c1c",
+    50: "#fff1f2",
+    500: "#f43f5e",
+    600: "#e11d48",
+    700: "#be123c",
   },
 
   info: {
-    50: "#eff6ff",
+    50: "#e8eef6",
     500: "#3b82f6",
     600: "#2563eb",
     700: "#1d4ed8",
   },
 };
 
-// Brand-specific color mappings
 export const brandTheme = {
-  primary: brandColors.blue[500],
-  primaryForeground: brandColors.blue[50],
-  secondary: brandColors.purple[500],
-  secondaryForeground: brandColors.purple[50],
-  accent: brandColors.purple[100],
-  accentForeground: brandColors.purple[900],
+  primary: brandColors.navy[500],
+  primaryForeground: "#ffffff",
+  secondary: brandColors.gold[400],
+  secondaryForeground: "#1a2e24",
+  accent: brandColors.navy[50],
+  accentForeground: brandColors.navy[500],
   muted: brandColors.neutral[100],
-  mutedForeground: brandColors.neutral[600],
+  mutedForeground: brandColors.neutral[500],
   background: brandColors.neutral[50],
-  foreground: brandColors.neutral[900],
+  foreground: brandColors.neutral[700],
   card: "#ffffff",
-  cardForeground: brandColors.neutral[900],
+  cardForeground: brandColors.neutral[700],
   border: brandColors.neutral[200],
   input: brandColors.neutral[200],
-  ring: brandColors.blue[500],
+  ring: brandColors.navy[500],
   destructive: brandColors.error[500],
   destructiveForeground: "#ffffff",
 };
 
-// Dark theme variant
 export const brandThemeDark = {
-  primary: brandColors.blue[400],
-  primaryForeground: brandColors.blue[950],
-  secondary: brandColors.purple[400],
-  secondaryForeground: brandColors.purple[950],
-  accent: brandColors.purple[800],
-  accentForeground: brandColors.purple[100],
-  muted: brandColors.neutral[800],
-  mutedForeground: brandColors.neutral[400],
-  background: brandColors.neutral[950],
-  foreground: brandColors.neutral[50],
-  card: brandColors.neutral[900],
-  cardForeground: brandColors.neutral[50],
-  border: brandColors.neutral[800],
-  input: brandColors.neutral[800],
-  ring: brandColors.blue[400],
-  destructive: brandColors.error[500],
+  primary: "#6b9bd1",
+  primaryForeground: "#0a1018",
+  secondary: brandColors.gold[300],
+  secondaryForeground: "#0a1018",
+  accent: "#182433",
+  accentForeground: "#eef2f8",
+  muted: "#182433",
+  mutedForeground: "#8a9aaf",
+  background: "#0a1018",
+  foreground: "#d8e0ec",
+  card: "#121a26",
+  cardForeground: "#eef2f8",
+  border: "#1c2a3d",
+  input: "#1c2a3d",
+  ring: "#6b9bd1",
+  destructive: "#fb7185",
   destructiveForeground: "#ffffff",
 };
 
-// Gradient combinations
 export const gradients = {
-  primary: `linear-gradient(135deg, ${brandColors.blue[500]} 0%, ${brandColors.purple[500]} 100%)`,
-  secondary: `linear-gradient(135deg, ${brandColors.purple[400]} 0%, ${brandColors.blue[400]} 100%)`,
-  subtle: `linear-gradient(135deg, ${brandColors.blue[50]} 0%, ${brandColors.purple[50]} 100%)`,
-  dark: `linear-gradient(135deg, ${brandColors.blue[900]} 0%, ${brandColors.purple[900]} 100%)`,
+  primary: `linear-gradient(115deg, ${brandColors.navy[500]}, color-mix(in srgb, ${brandColors.navy[500]}, ${brandColors.gold[400]} 42%))`,
+  secondary: `linear-gradient(135deg, ${brandColors.gold[400]} 0%, ${brandColors.navy[500]} 100%)`,
+  subtle: `linear-gradient(135deg, ${brandColors.navy[50]} 0%, #f4f6f9 100%)`,
+  dark: `linear-gradient(135deg, ${brandColors.navy[800]} 0%, ${brandColors.navy[600]} 100%)`,
 };
 
-// Brand-specific spacing and typography
 export const brandSpacing = {
   xs: "0.25rem",
   sm: "0.5rem",
@@ -138,13 +173,13 @@ export const brandSpacing = {
 
 export const brandTypography = {
   fontFamily: {
-    sans: ["Inter", "system-ui", "sans-serif"],
-    display: ["Inter", "system-ui", "sans-serif"],
+    sans: ["Plus Jakarta Sans", "system-ui", "sans-serif"],
+    display: ["Outfit", "Plus Jakarta Sans", "system-ui", "sans-serif"],
   },
   fontSize: {
     xs: "0.75rem",
     sm: "0.875rem",
-    base: "1rem",
+    base: "0.9375rem",
     lg: "1.125rem",
     xl: "1.25rem",
     "2xl": "1.5rem",
@@ -160,7 +195,7 @@ export const brandTypography = {
   },
 };
 
-// Export theme object
+/** @deprecated Use zoeTheme — kept for ThemeProvider compatibility */
 export const goteraTheme = {
   colors: brandColors,
   theme: brandTheme,
@@ -169,3 +204,5 @@ export const goteraTheme = {
   spacing: brandSpacing,
   typography: brandTypography,
 };
+
+export const zoeTheme = goteraTheme;

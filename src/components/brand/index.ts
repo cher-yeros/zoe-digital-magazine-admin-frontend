@@ -15,6 +15,7 @@ export {
 } from "../../theme/ThemeProvider";
 export {
   goteraTheme,
+  zoeTheme,
   brandColors,
   brandTheme,
   brandThemeDark,

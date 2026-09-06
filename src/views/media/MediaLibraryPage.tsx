@@ -1,22 +1,21 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { PageHeader } from "@/components/admin/PageHeader";
 
 const MediaLibraryPage = () => {
   return (
-    <div className="p-6 space-y-6">
-      <div className="flex flex-col gap-1">
-        <h1 className="text-2xl font-semibold text-gray-900">Media Library</h1>
-        <p className="text-sm text-gray-600">
-          Upload, organize, and manage magazine assets in one place.
-        </p>
-      </div>
+    <div className="space-y-6">
+      <PageHeader
+        title="Media Library"
+        subtitle="Upload, organize, and manage magazine assets in one place."
+      />
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base font-semibold text-gray-900">
+          <CardTitle className="font-heading text-base font-semibold">
             Coming soon
           </CardTitle>
         </CardHeader>
-        <CardContent className="text-sm text-gray-600">
+        <CardContent className="text-sm text-muted-foreground">
           The media library is being prepared. Check back shortly to manage
           images, documents, and other assets.
         </CardContent>
@@ -26,6 +25,3 @@ const MediaLibraryPage = () => {
 };
 
 export default MediaLibraryPage;
-
-
-

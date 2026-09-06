@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { Card, CardContent } from "../../components/ui/card";
-import LoadingPage from "../../components/ui/loading-page";
+import PageSkeleton from "../../components/ui/page-skeleton";
 import {
   Tabs,
   TabsContent,
@@ -25,26 +25,33 @@ import {
   setSubmissions,
 } from "../../redux/slices/magazineSlice";
 import type { RootState } from "../../redux/store";
+import { getRoleName } from "../../redux/slices/authSlice";
+import { PageHeader } from "../../components/admin/PageHeader";
+import { badgeClassFor, statusBadgeClass } from "../../lib/status-colors";
 
 const SubmissionsPage = () => {
   const navigate = useNavigate();
   const dispatch = useDispatch();
-  const { submissions } = useSelector(
-    (state: RootState) => state.magazine
-  );
+  const { submissions } = useSelector((state: RootState) => state.magazine);
+  const user = useSelector((state: RootState) => state.auth.user);
+  const roleName = getRoleName(user).toLowerCase();
+  const canDecideSubmissions = ["administrator", "editor"].includes(roleName);
 
   const [activeTab, setActiveTab] = useState("submitted");
 
   // GraphQL Query
-  const { data, loading, refetch } = useQuery<GetSubmissionsResult>(GET_SUBMISSIONS, {
-    variables: {
-      status: activeTab === "all" ? undefined : activeTab,
-      pagination: {
-        limit: 50,
+  const { data, loading, refetch } = useQuery<GetSubmissionsResult>(
+    GET_SUBMISSIONS,
+    {
+      variables: {
+        status: activeTab === "all" ? undefined : activeTab,
+        pagination: {
+          limit: 50,
+        },
       },
+      fetchPolicy: "cache-and-network",
     },
-    fetchPolicy: "cache-and-network",
-  });
+  );
 
   // Review Mutation
   const [reviewRevisionMutation] = useMutation(REVIEW_REVISION);
@@ -116,22 +123,15 @@ const SubmissionsPage = () => {
   };
 
   const getStatusBadge = (status: string) => {
-    const statusColors: Record<string, string> = {
-      submitted: "bg-blue-500",
-      in_review: "bg-yellow-500",
-      rejected: "bg-red-500",
-      approved: "bg-green-500",
-    };
-
     return (
-      <Badge className={`${statusColors[status] || "bg-gray-500"} text-white`}>
+      <Badge className={badgeClassFor(statusBadgeClass, status)}>
         {status.replace("_", " ").toUpperCase()}
       </Badge>
     );
   };
 
   if (loading && submissions.length === 0) {
-    return <LoadingPage />;
+    return <PageSkeleton variant="list" />;
   }
 
   const renderSubmissionsList = () => {
@@ -158,7 +158,7 @@ const SubmissionsPage = () => {
                   {article.current_revision?.title || "Untitled"}
                 </h3>
                 {getStatusBadge(
-                  article.current_revision?.status || "submitted"
+                  article.current_revision?.status || "submitted",
                 )}
               </div>
 
@@ -167,7 +167,15 @@ const SubmissionsPage = () => {
               </p>
 
               <div className="flex items-center gap-4 text-sm text-muted-foreground">
-                <span>By {article.author?.display_name}</span>
+                <span>
+                  By{" "}
+                  {article.is_anonymous
+                    ? "Anonymous"
+                    : article.author?.display_name}
+                  {article.is_anonymous && article.author?.display_name
+                    ? ` (${article.author.display_name})`
+                    : ""}
+                </span>
                 <span>•</span>
                 <span>
                   Submitted {new Date(article.created_at).toLocaleDateString()}
@@ -196,30 +204,31 @@ const SubmissionsPage = () => {
                 Review
               </Button>
 
-              {article.current_revision?.status === "submitted" && (
-                <>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="text-green-600 hover:text-green-700"
-                    onClick={() =>
-                      handleQuickApprove(article.current_revision?.id || "")
-                    }
-                  >
-                    <IconCheck className="h-4 w-4" />
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="text-red-600 hover:text-red-700"
-                    onClick={() =>
-                      handleQuickReject(article.current_revision?.id || "")
-                    }
-                  >
-                    <IconX className="h-4 w-4" />
-                  </Button>
-                </>
-              )}
+              {canDecideSubmissions &&
+                article.current_revision?.status === "submitted" && (
+                  <>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="text-green-600 hover:text-green-700"
+                      onClick={() =>
+                        handleQuickApprove(article.current_revision?.id || "")
+                      }
+                    >
+                      <IconCheck className="h-4 w-4" />
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="text-red-600 hover:text-red-700"
+                      onClick={() =>
+                        handleQuickReject(article.current_revision?.id || "")
+                      }
+                    >
+                      <IconX className="h-4 w-4" />
+                    </Button>
+                  </>
+                )}
             </div>
           </div>
         </CardContent>
@@ -228,14 +237,11 @@ const SubmissionsPage = () => {
   };
 
   return (
-    <div className="p-6 space-y-6">
-      {/* Header */}
-      <div>
-        <h1 className="text-3xl font-bold">Submissions</h1>
-        <p className="text-muted-foreground">
-          Review and manage article submissions
-        </p>
-      </div>
+    <div className="space-y-6">
+      <PageHeader
+        title="Submissions"
+        subtitle="Review and manage article submissions"
+      />
 
       {/* Tabs */}
       <Tabs value={activeTab} onValueChange={setActiveTab}>
@@ -243,12 +249,12 @@ const SubmissionsPage = () => {
           <TabsTrigger value="submitted">
             Submitted
             {submissions.filter(
-              (s) => s.current_revision?.status === "submitted"
+              (s) => s.current_revision?.status === "submitted",
             ).length > 0 && (
               <Badge variant="secondary" className="ml-2">
                 {
                   submissions.filter(
-                    (s) => s.current_revision?.status === "submitted"
+                    (s) => s.current_revision?.status === "submitted",
                   ).length
                 }
               </Badge>
@@ -257,12 +263,12 @@ const SubmissionsPage = () => {
           <TabsTrigger value="in_review">
             In Review
             {submissions.filter(
-              (s) => s.current_revision?.status === "in_review"
+              (s) => s.current_revision?.status === "in_review",
             ).length > 0 && (
               <Badge variant="secondary" className="ml-2">
                 {
                   submissions.filter(
-                    (s) => s.current_revision?.status === "in_review"
+                    (s) => s.current_revision?.status === "in_review",
                   ).length
                 }
               </Badge>

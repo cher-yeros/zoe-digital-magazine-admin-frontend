@@ -1,41 +1,52 @@
 import { Button } from "@/components/ui/button";
 import ThemeToggle from "@/components/ui/theme-toggle";
 import UserProfileDropdown from "@/components/UserProfileDropdown";
-import { Bell, Search } from "lucide-react";
+import { Bell, Menu, Search } from "lucide-react";
+import { useShell } from "../FullLayout";
 
 const Header = () => {
+  const { toggleSidebar } = useShell();
+
   return (
-    <header className="bg-white shadow-sm border-b">
-      <div className="flex items-center justify-between h-16 px-6">
-        {/* Search - Hidden on mobile */}
-        <div className="flex-1 max-w-lg hidden md:block">
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
+    <header className="sticky top-0 z-30 px-3 pt-3 md:px-5 md:pt-4 lg:px-6">
+      <div className="flex h-14 items-center justify-between gap-3 rounded-xl border border-border/80 bg-card/95 px-3 shadow-brand backdrop-blur-md md:h-16 md:px-5">
+        <div className="flex min-w-0 flex-1 items-center gap-2 md:gap-4">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="shrink-0 lg:hidden"
+            onClick={toggleSidebar}
+            aria-label="Toggle sidebar"
+          >
+            <Menu className="h-5 w-5" />
+          </Button>
+
+          <div className="relative hidden max-w-md flex-1 md:block">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <input
               type="text"
-              placeholder="Search..."
-              className="w-full pl-10 pr-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent"
+              placeholder="Search articles, issues, users..."
+              className="h-10 w-full rounded-md border border-border bg-muted/40 pl-10 pr-4 text-sm text-foreground outline-none transition focus:border-primary focus:bg-card focus:ring-[3px] focus:ring-primary/20"
             />
           </div>
         </div>
 
-        {/* Spacer for mobile - pushes right side icons to the right */}
-        <div className="flex-1 md:hidden"></div>
-
-        {/* Right side */}
-        <div className="flex items-center space-x-4">
-          {/* Notifications */}
-          <Button variant="ghost" size="sm" className="relative">
+        <div className="flex shrink-0 items-center gap-1.5 md:gap-2">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="relative"
+            aria-label="Notifications"
+          >
             <Bell className="h-5 w-5" />
-            <span className="absolute -top-1 -right-1 h-3 w-3 bg-red-500 rounded-full"></span>
+            <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-destructive" />
           </Button>
 
-          {/* Theme Toggle */}
           <ThemeToggle variant="icon" />
 
-          {/* User Profile Dropdown */}
-
-          <UserProfileDropdown />
+          <div className="ml-1 border-l border-border pl-2 md:pl-3">
+            <UserProfileDropdown />
+          </div>
         </div>
       </div>
     </header>

@@ -1,7 +1,6 @@
 import React from "react";
 import { cn } from "@/lib/utils";
 
-// Brand Logo Component
 interface BrandLogoProps {
   size?: "sm" | "md" | "lg" | "xl";
   className?: string;
@@ -14,10 +13,10 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
   showText = true,
 }) => {
   const sizeClasses = {
-    sm: "h-6 w-6",
-    md: "h-8 w-8",
-    lg: "h-12 w-12",
-    xl: "h-16 w-16",
+    sm: "h-6 w-6 text-[0.6rem]",
+    md: "h-8 w-8 text-xs",
+    lg: "h-12 w-12 text-sm",
+    xl: "h-16 w-16 text-base",
   };
 
   const textSizeClasses = {
@@ -31,26 +30,27 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
     <div className={cn("flex items-center space-x-2", className)}>
       <div
         className={cn(
-          "bg-brand-gradient rounded-lg flex items-center justify-center text-white font-bold",
-          sizeClasses[size]
+          "flex items-center justify-center rounded-xl bg-primary font-bold text-primary-foreground shadow-brand",
+          sizeClasses[size],
         )}
       >
-        GY
+        ZM
       </div>
       {showText && (
         <span
-          className={cn("font-bold text-brand-gradient", textSizeClasses[size])}
+          className={cn(
+            "font-heading font-semibold text-[var(--heading-color)]",
+            textSizeClasses[size],
+          )}
         >
-          Gotera Youth
+          Zoe Magazine
         </span>
       )}
     </div>
   );
 };
 
-// Brand Button Component
-interface BrandButtonProps
-  extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+interface BrandButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: "primary" | "secondary" | "outline" | "ghost";
   size?: "sm" | "md" | "lg";
 }
@@ -63,20 +63,22 @@ export const BrandButton: React.FC<BrandButtonProps> = ({
   ...props
 }) => {
   const baseClasses =
-    "font-medium transition-all duration-200 focus-brand-ring";
+    "inline-flex items-center justify-center rounded-md font-medium transition-all duration-200 focus-brand-ring";
 
   const variantClasses = {
-    primary: "bg-brand-gradient hover:opacity-90 text-white shadow-brand",
-    secondary: "bg-secondary hover:bg-secondary/90 text-secondary-foreground",
+    primary:
+      "bg-primary text-primary-foreground shadow-brand hover:bg-[var(--brand-navy-dark)] hover:-translate-y-0.5",
+    secondary:
+      "bg-secondary text-secondary-foreground hover:bg-[var(--spark-gold-light)]",
     outline:
-      "border-primary text-primary hover:bg-primary hover:text-primary-foreground",
+      "border border-primary text-primary hover:bg-primary hover:text-primary-foreground",
     ghost: "text-primary hover:bg-primary/10",
   };
 
   const sizeClasses = {
     sm: "px-3 py-1.5 text-sm",
-    md: "px-4 py-2 text-base",
-    lg: "px-6 py-3 text-lg",
+    md: "px-4 py-2 text-sm",
+    lg: "px-6 py-3 text-base",
   };
 
   return (
@@ -85,7 +87,7 @@ export const BrandButton: React.FC<BrandButtonProps> = ({
         baseClasses,
         variantClasses[variant],
         sizeClasses[size],
-        className
+        className,
       )}
       {...props}
     >
@@ -94,7 +96,6 @@ export const BrandButton: React.FC<BrandButtonProps> = ({
   );
 };
 
-// Brand Card Component
 interface BrandCardProps extends React.HTMLAttributes<HTMLDivElement> {
   variant?: "default" | "gradient" | "outlined";
   hover?: boolean;
@@ -107,15 +108,15 @@ export const BrandCard: React.FC<BrandCardProps> = ({
   children,
   ...props
 }) => {
-  const baseClasses = "rounded-xl border transition-all duration-300";
+  const baseClasses = "rounded-2xl border transition-all duration-300";
 
   const variantClasses = {
-    default: "bg-card shadow-brand",
-    gradient: "bg-brand-gradient text-white shadow-brand-lg",
+    default: "border-border bg-card shadow-brand",
+    gradient: "border-transparent bg-brand-gradient text-white shadow-brand-lg",
     outlined: "border-primary bg-transparent",
   };
 
-  const hoverClasses = hover ? "hover-brand-glow" : "";
+  const hoverClasses = hover ? "hover:-translate-y-0.5 hover-brand-glow" : "";
 
   return (
     <div
@@ -123,7 +124,7 @@ export const BrandCard: React.FC<BrandCardProps> = ({
         baseClasses,
         variantClasses[variant],
         hoverClasses,
-        className
+        className,
       )}
       {...props}
     >
@@ -132,7 +133,6 @@ export const BrandCard: React.FC<BrandCardProps> = ({
   );
 };
 
-// Brand Badge Component
 interface BrandBadgeProps extends React.HTMLAttributes<HTMLSpanElement> {
   variant?: "primary" | "secondary" | "success" | "warning" | "error";
   size?: "sm" | "md" | "lg";
@@ -146,14 +146,14 @@ export const BrandBadge: React.FC<BrandBadgeProps> = ({
   ...props
 }) => {
   const baseClasses =
-    "inline-flex items-center justify-center rounded-full font-medium";
+    "inline-flex items-center justify-center rounded-md font-medium";
 
   const variantClasses = {
     primary: "bg-primary text-primary-foreground",
     secondary: "bg-secondary text-secondary-foreground",
-    success: "bg-green-500 text-white",
-    warning: "bg-yellow-500 text-white",
-    error: "bg-red-500 text-white",
+    success: "bg-accent text-accent-foreground",
+    warning: "bg-amber-100 text-amber-800",
+    error: "bg-rose-100 text-rose-700",
   };
 
   const sizeClasses = {
@@ -168,7 +168,7 @@ export const BrandBadge: React.FC<BrandBadgeProps> = ({
         baseClasses,
         variantClasses[variant],
         sizeClasses[size],
-        className
+        className,
       )}
       {...props}
     >
@@ -177,7 +177,6 @@ export const BrandBadge: React.FC<BrandBadgeProps> = ({
   );
 };
 
-// Brand Input Component
 interface BrandInputProps extends React.InputHTMLAttributes<HTMLInputElement> {
   variant?: "default" | "outlined" | "filled";
 }
@@ -188,7 +187,7 @@ export const BrandInput: React.FC<BrandInputProps> = ({
   ...props
 }) => {
   const baseClasses =
-    "w-full px-3 py-2 rounded-md transition-all duration-200 focus-brand-ring";
+    "w-full rounded-md px-3 py-2.5 transition-all duration-200 focus-brand-ring";
 
   const variantClasses = {
     default: "border border-input bg-background",

@@ -8,27 +8,35 @@ const BlankLayout = lazy(() => import("../layouts/blank/BlankLayout"));
 
 // Pages - Magazine Platform
 const MagazineDashboard = lazy(
-  () => import("../views/dashboard/MagazineDashboard")
+  () => import("../views/dashboard/MagazineDashboard"),
 );
 const ArticlesListPage = lazy(
-  () => import("../views/articles/ArticlesListPage")
+  () => import("../views/articles/ArticlesListPage"),
 );
 const ArticleEditorPage = lazy(
-  () => import("../views/articles/ArticleEditorPage")
+  () => import("../views/articles/ArticleEditorPage"),
 );
 const SubmissionsPage = lazy(() => import("../views/articles/SubmissionsPage"));
 const UsersManagementPage = lazy(
-  () => import("../views/users/UsersManagementPage")
+  () => import("../views/users/UsersManagementPage"),
 );
 const CategoriesPage = lazy(() => import("../views/categories/CategoriesPage"));
 const IssuesPage = lazy(() => import("../views/issues/IssuesPage"));
 const CommentsPage = lazy(() => import("../views/comments/CommentsPage"));
 const MediaLibraryPage = lazy(() => import("../views/media/MediaLibraryPage"));
+const ProfilePage = lazy(() => import("../views/users/ProfilePage"));
 const AuditLogsPage = lazy(() => import("../views/audit/AuditLogsPage"));
 const SubscriptionsPage = lazy(
-  () => import("../views/subscriptions/SubscriptionsPage")
+  () => import("../views/subscriptions/SubscriptionsPage"),
 );
 const Login = lazy(() => import("../views/authentication/Login"));
+const VerifyEmail = lazy(() => import("../views/authentication/VerifyEmail"));
+const ForgotPassword = lazy(
+  () => import("../views/authentication/ForgotPassword"),
+);
+const ResetPassword = lazy(
+  () => import("../views/authentication/ResetPassword"),
+);
 
 const Router = [
   {
@@ -66,7 +74,7 @@ const Router = [
       {
         path: "/admin/articles/new",
         element: (
-          <ProtectedRoute>
+          <ProtectedRoute allowedRoles={["contributor", "editor"]}>
             <ArticleEditorPage />
           </ProtectedRoute>
         ),
@@ -108,6 +116,14 @@ const Router = [
         element: (
           <ProtectedRoute>
             <UsersManagementPage />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: "/admin/profile",
+        element: (
+          <ProtectedRoute>
+            <ProfilePage />
           </ProtectedRoute>
         ),
       },
@@ -175,6 +191,9 @@ const Router = [
     element: <BlankLayout />,
     children: [
       { path: "login", element: <Login /> },
+      { path: "verify-email", element: <VerifyEmail /> },
+      { path: "forgot-password", element: <ForgotPassword /> },
+      { path: "reset-password", element: <ResetPassword /> },
       { path: "*", element: <Navigate to="/auth/login" /> },
     ],
   },

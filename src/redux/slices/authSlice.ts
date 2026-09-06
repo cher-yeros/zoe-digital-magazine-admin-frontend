@@ -9,6 +9,7 @@ export interface User {
   id: string | number;
   email?: string;
   display_name?: string;
+  bio?: string | null;
   avatar_url?: string | null;
   role: string | { name?: string };
   is_active?: boolean;
@@ -84,7 +85,7 @@ export const logoutUser = createAsyncThunk(
         error instanceof Error ? error.message : "Logout failed";
       return rejectWithValue(errorMessage);
     }
-  }
+  },
 );
 
 // Auth slice
@@ -112,7 +113,7 @@ const authSlice = createSlice({
 
     updateTokens: (
       state,
-      action: PayloadAction<{ accessToken: string; refreshToken?: string }>
+      action: PayloadAction<{ accessToken: string; refreshToken?: string }>,
     ) => {
       state.accessToken = action.payload.accessToken;
       if (action.payload.refreshToken) {
@@ -144,6 +145,15 @@ const authSlice = createSlice({
 
     setError: (state, action: PayloadAction<string | null>) => {
       state.error = action.payload;
+    },
+
+    updateCurrentUser: (
+      state,
+      action: PayloadAction<Partial<User> & { id?: string | number }>,
+    ) => {
+      if (!state.user) return;
+      state.user = { ...state.user, ...action.payload };
+      localStorage.setItem("user", JSON.stringify(state.user));
     },
 
     // Initialize auth state from localStorage/sessionStorage
@@ -222,6 +232,7 @@ export const {
   clearCredentials,
   setLoading,
   setError,
+  updateCurrentUser,
   initializeAuth,
 } = authSlice.actions;
 
@@ -233,7 +244,7 @@ export function getRoleName(user: User | null): string {
   if (!user?.role) return "";
   return typeof user.role === "string"
     ? user.role
-    : (user.role as { name?: string }).name ?? "";
+    : ((user.role as { name?: string }).name ?? "");
 }
 
 // Selectors

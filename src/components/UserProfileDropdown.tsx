@@ -1,4 +1,4 @@
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
   Popover,
@@ -8,7 +8,7 @@ import {
 import { useLogout } from "@/hooks/useGraphQL";
 import { clearCredentials } from "@/redux/slices/authSlice";
 import { useAuth } from "@/redux/useAuth";
-import { ChevronDown, LogOut, Settings, User } from "lucide-react";
+import { ChevronDown, LogOut, User } from "lucide-react";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAppDispatch } from "@/redux/hooks";
@@ -28,7 +28,7 @@ const UserProfileDropdown = () => {
       await logout();
       dispatch(clearCredentials());
       setIsOpen(false);
-      navigate("/login");
+      navigate("/auth/login");
     } catch (error) {
       console.error("Logout failed:", error);
     }
@@ -36,14 +36,7 @@ const UserProfileDropdown = () => {
 
   const handleProfileClick = () => {
     setIsOpen(false);
-    // Navigate to profile page if it exists
-    // navigate("/profile");
-  };
-
-  const handleSettingsClick = () => {
-    setIsOpen(false);
-    // Navigate to settings page if it exists
-    // navigate("/settings");
+    navigate("/admin/profile");
   };
 
   const getUserInitials = () => {
@@ -52,7 +45,7 @@ const UserProfileDropdown = () => {
       const parts = name.trim().split(" ");
       if (parts.length >= 2) {
         return `${parts[0].charAt(0)}${parts[parts.length - 1].charAt(
-          0
+          0,
         )}`.toUpperCase();
       }
       return parts[0].charAt(0).toUpperCase();
@@ -85,7 +78,9 @@ const UserProfileDropdown = () => {
   const getRoleLabel = (): string => {
     if (user?.member?.role?.name) return user.member.role.name;
     const r = user?.role;
-    return (typeof r === "string" ? r : (r as { name?: string })?.name) ?? "User";
+    return (
+      (typeof r === "string" ? r : (r as { name?: string })?.name) ?? "User"
+    );
   };
 
   return (
@@ -96,6 +91,9 @@ const UserProfileDropdown = () => {
           className="flex items-center space-x-2 hover:bg-gray-100 dark:hover:bg-gray-800"
         >
           <Avatar className="h-8 w-8">
+            {user.avatar_url ? (
+              <AvatarImage src={user.avatar_url} alt={getDisplayName()} />
+            ) : null}
             <AvatarFallback className="bg-gradient-to-r from-blue-600 to-indigo-600 text-white text-sm font-medium">
               {getUserInitials()}
             </AvatarFallback>
@@ -119,10 +117,12 @@ const UserProfileDropdown = () => {
         sideOffset={8}
       >
         <div className="space-y-1">
-          {/* User Info */}
           <div className="px-3 py-2 border-b border-gray-200 dark:border-gray-700">
             <div className="flex items-center space-x-3">
               <Avatar className="h-10 w-10">
+                {user.avatar_url ? (
+                  <AvatarImage src={user.avatar_url} alt={getDisplayName()} />
+                ) : null}
                 <AvatarFallback className="bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-medium">
                   {getUserInitials()}
                 </AvatarFallback>
@@ -141,7 +141,6 @@ const UserProfileDropdown = () => {
             </div>
           </div>
 
-          {/* Menu Items */}
           <div className="py-1">
             <Button
               variant="ghost"
@@ -149,20 +148,10 @@ const UserProfileDropdown = () => {
               onClick={handleProfileClick}
             >
               <User className="h-4 w-4 mr-3" />
-              <span>Profile</span>
-            </Button>
-
-            <Button
-              variant="ghost"
-              className="w-full justify-start text-left px-3 py-2 h-auto font-normal"
-              onClick={handleSettingsClick}
-            >
-              <Settings className="h-4 w-4 mr-3" />
-              <span>Settings</span>
+              <span>Author Profile</span>
             </Button>
           </div>
 
-          {/* Logout */}
           <div className="border-t border-gray-200 dark:border-gray-700 pt-1">
             <Button
               variant="ghost"

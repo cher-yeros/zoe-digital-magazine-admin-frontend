@@ -22,7 +22,7 @@ import {
 } from "../../components/ui/dialog";
 import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
-import LoadingPage from "../../components/ui/loading-page";
+import PageSkeleton from "../../components/ui/page-skeleton";
 import {
   CREATE_ISSUE,
   DELETE_ISSUE,
@@ -38,6 +38,7 @@ import {
   updateIssue,
 } from "../../redux/slices/magazineSlice";
 import type { RootState } from "../../redux/store";
+import { PageHeader } from "../../components/admin/PageHeader";
 
 const IssuesPage = () => {
   const navigate = useNavigate();
@@ -171,22 +172,21 @@ const IssuesPage = () => {
   };
 
   if (loading && issues.length === 0) {
-    return <LoadingPage />;
+    return <PageSkeleton variant="grid" />;
   }
 
   return (
-    <div className="p-6 space-y-6">
-      {/* Header */}
-      <div className="flex justify-between items-center">
-        <div>
-          <h1 className="text-3xl font-bold">Magazine Issues</h1>
-          <p className="text-muted-foreground">Manage your magazine editions</p>
-        </div>
-        <Button onClick={() => openDialog()}>
-          <IconPlus className="mr-2 h-4 w-4" />
-          Add Issue
-        </Button>
-      </div>
+    <div className="space-y-6">
+      <PageHeader
+        title="Magazine Issues"
+        subtitle="Manage your magazine editions"
+        actions={
+          <Button onClick={() => openDialog()}>
+            <IconPlus className="mr-2 h-4 w-4" />
+            Add Issue
+          </Button>
+        }
+      />
 
       {/* Issues Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">

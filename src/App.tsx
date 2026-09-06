@@ -5,17 +5,20 @@ import { ThemeProvider } from "./theme/ThemeProvider";
 import Router from "./routes/Router";
 import { store, persistor } from "./redux/store";
 import { initializeAuth } from "./redux/slices/authSlice";
-import LoadingPage from "./components/ui/loading-page";
+import Skeleton from "./components/ui/skeleton";
 
 function App() {
   return (
     <Provider store={store}>
       <PersistGate
         loading={
-          <LoadingPage
-            title="Zoe Magazine"
-            subtitle="Initializing Content Management System"
-          />
+          <div className="flex min-h-screen items-center justify-center bg-background p-6">
+            <div className="w-full max-w-sm space-y-3">
+              <Skeleton className="mx-auto h-8 w-40" />
+              <Skeleton className="h-4 w-full" />
+              <Skeleton className="h-4 w-3/4" />
+            </div>
+          </div>
         }
         persistor={persistor}
         onBeforeLift={() => {

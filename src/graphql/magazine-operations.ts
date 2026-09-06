@@ -14,6 +14,7 @@ export const USER_FRAGMENT = gql`
     bio
     avatar_url
     is_active
+    email_verified
     created_at
     updated_at
     role {
@@ -39,6 +40,8 @@ export const ARTICLE_SUMMARY_FRAGMENT = gql`
     id
     slug
     featured
+    is_anonymous
+    comments_enabled
     created_at
     updated_at
     author {
@@ -66,6 +69,8 @@ export const ARTICLE_DETAIL_FRAGMENT = gql`
     id
     slug
     featured
+    is_anonymous
+    comments_enabled
     metadata
     created_at
     updated_at
@@ -134,7 +139,17 @@ export const CATEGORY_FRAGMENT = gql`
     name
     slug
     description
+    status
+    created_by
+    reviewed_by
+    reviewed_at
+    rejection_reason
     created_at
+    creator {
+      id
+      display_name
+      email
+    }
   }
 `;
 
@@ -371,6 +386,42 @@ export const DELETE_USER = gql`
   }
 `;
 
+export const VERIFY_EMAIL = gql`
+  mutation VerifyEmail($token: String!) {
+    verifyEmail(token: $token) {
+      success
+      message
+    }
+  }
+`;
+
+export const FORGOT_PASSWORD = gql`
+  mutation ForgotPassword($email: String!) {
+    forgotPassword(email: $email) {
+      success
+      message
+    }
+  }
+`;
+
+export const RESET_PASSWORD = gql`
+  mutation ResetPassword($token: String!, $newPassword: String!) {
+    resetPassword(token: $token, newPassword: $newPassword) {
+      success
+      message
+    }
+  }
+`;
+
+export const RESEND_VERIFICATION_EMAIL = gql`
+  mutation ResendVerificationEmail($id: ID!) {
+    resendVerificationEmail(id: $id) {
+      success
+      message
+    }
+  }
+`;
+
 export const GET_ROLES = gql`
   query GetRoles {
     roles {
@@ -552,8 +603,8 @@ export const GET_ARTICLE_ACTIVITY = gql`
 // ============================================
 
 export const GET_CATEGORIES = gql`
-  query GetCategories {
-    categories {
+  query GetCategories($filter: CategoryFilterInput) {
+    categories(filter: $filter) {
       ...CategoryFragment
     }
   }
@@ -593,6 +644,15 @@ export const DELETE_CATEGORY = gql`
       success
     }
   }
+`;
+
+export const MODERATE_CATEGORY = gql`
+  mutation ModerateCategory($id: ID!, $input: ModerateCategoryInput!) {
+    moderateCategory(id: $id, input: $input) {
+      ...CategoryFragment
+    }
+  }
+  ${CATEGORY_FRAGMENT}
 `;
 
 export const GET_ISSUES = gql`

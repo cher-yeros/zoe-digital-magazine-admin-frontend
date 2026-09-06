@@ -12,7 +12,7 @@ import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { Card, CardContent } from "../../components/ui/card";
 import { Input } from "../../components/ui/input";
-import LoadingPage from "../../components/ui/loading-page";
+import PageSkeleton from "../../components/ui/page-skeleton";
 import {
   Tabs,
   TabsContent,
@@ -31,6 +31,7 @@ import {
   updateComment,
 } from "../../redux/slices/magazineSlice";
 import type { RootState } from "../../redux/store";
+import { PageHeader } from "../../components/admin/PageHeader";
 
 const CommentsPage = () => {
   const dispatch = useDispatch();
@@ -75,13 +76,13 @@ const CommentsPage = () => {
       comment.body.toLowerCase().includes(searchQuery.toLowerCase()) ||
       comment.user?.display_name
         ?.toLowerCase()
-        .includes(searchQuery.toLowerCase())
+        .includes(searchQuery.toLowerCase()),
   );
 
   const handleModerate = async (
     id: string,
     action: "approve" | "hide" | "delete",
-    reason?: string
+    reason?: string,
   ) => {
     try {
       const { data } = await moderateCommentMutation({
@@ -93,7 +94,12 @@ const CommentsPage = () => {
           },
         },
       });
-      dispatch(updateComment((data as { moderateComment: { comment: Comment } }).moderateComment.comment));
+      dispatch(
+        updateComment(
+          (data as { moderateComment: { comment: Comment } }).moderateComment
+            .comment,
+        ),
+      );
       toast.success(`Comment ${action}d successfully`);
       refetch();
     } catch (error) {
@@ -121,18 +127,15 @@ const CommentsPage = () => {
   };
 
   if (loading && comments.length === 0) {
-    return <LoadingPage />;
+    return <PageSkeleton variant="list" />;
   }
 
   return (
-    <div className="p-6 space-y-6">
-      {/* Header */}
-      <div>
-        <h1 className="text-3xl font-bold">Comments Moderation</h1>
-        <p className="text-muted-foreground">
-          Review and moderate reader comments
-        </p>
-      </div>
+    <div className="space-y-6">
+      <PageHeader
+        title="Comments Moderation"
+        subtitle="Review and moderate reader comments"
+      />
 
       {/* Search */}
       <Card>

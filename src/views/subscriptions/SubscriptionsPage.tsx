@@ -21,7 +21,7 @@ import {
 } from "../../components/ui/dialog";
 import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
-import LoadingPage from "../../components/ui/loading-page";
+import PageSkeleton from "../../components/ui/page-skeleton";
 import {
   GET_SUBSCRIPTIONS,
   SEND_NEWSLETTER,
@@ -33,12 +33,11 @@ import {
   setSubscriptionsLoading,
 } from "../../redux/slices/magazineSlice";
 import type { RootState } from "../../redux/store";
+import { PageHeader } from "../../components/admin/PageHeader";
 
 const SubscriptionsPage = () => {
   const dispatch = useDispatch();
-  const { subscriptions } = useSelector(
-    (state: RootState) => state.magazine
-  );
+  const { subscriptions } = useSelector((state: RootState) => state.magazine);
 
   const [searchQuery, setSearchQuery] = useState("");
   const [isNewsletterDialogOpen, setIsNewsletterDialogOpen] = useState(false);
@@ -49,14 +48,17 @@ const SubscriptionsPage = () => {
   const [segment, setSegment] = useState("all_subscribers");
 
   // GraphQL Query
-  const { data, loading } = useQuery<GetSubscriptionsResult>(GET_SUBSCRIPTIONS, {
-    variables: {
-      pagination: {
-        limit: 100,
+  const { data, loading } = useQuery<GetSubscriptionsResult>(
+    GET_SUBSCRIPTIONS,
+    {
+      variables: {
+        pagination: {
+          limit: 100,
+        },
       },
+      fetchPolicy: "cache-and-network",
     },
-    fetchPolicy: "cache-and-network",
-  });
+  );
 
   // Send Newsletter Mutation
   const [sendNewsletterMutation, { loading: sending }] =
@@ -74,11 +76,11 @@ const SubscriptionsPage = () => {
   }, [loading, dispatch]);
 
   const filteredSubscriptions = subscriptions.filter((sub) =>
-    sub.email.toLowerCase().includes(searchQuery.toLowerCase())
+    sub.email.toLowerCase().includes(searchQuery.toLowerCase()),
   );
 
   const activeSubscriptions = subscriptions.filter(
-    (sub) => !sub.unsubscribed_at
+    (sub) => !sub.unsubscribed_at,
   );
 
   const handleSendNewsletter = async () => {
@@ -131,30 +133,27 @@ const SubscriptionsPage = () => {
   };
 
   if (loading && subscriptions.length === 0) {
-    return <LoadingPage />;
+    return <PageSkeleton variant="table" />;
   }
 
   return (
-    <div className="p-6 space-y-6">
-      {/* Header */}
-      <div className="flex justify-between items-center">
-        <div>
-          <h1 className="text-3xl font-bold">Subscriptions & Newsletter</h1>
-          <p className="text-muted-foreground">
-            Manage your subscribers and send newsletters
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <Button variant="outline" onClick={handleExport}>
-            <IconDownload className="mr-2 h-4 w-4" />
-            Export
-          </Button>
-          <Button onClick={() => setIsNewsletterDialogOpen(true)}>
-            <IconSend className="mr-2 h-4 w-4" />
-            Send Newsletter
-          </Button>
-        </div>
-      </div>
+    <div className="space-y-6">
+      <PageHeader
+        title="Subscriptions & Newsletter"
+        subtitle="Manage your subscribers and send newsletters"
+        actions={
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={handleExport}>
+              <IconDownload className="mr-2 h-4 w-4" />
+              Export
+            </Button>
+            <Button onClick={() => setIsNewsletterDialogOpen(true)}>
+              <IconSend className="mr-2 h-4 w-4" />
+              Send Newsletter
+            </Button>
+          </div>
+        }
+      />
 
       {/* Stats */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -165,10 +164,12 @@ const SubscriptionsPage = () => {
                 <p className="text-sm text-muted-foreground mb-1">
                   Total Subscribers
                 </p>
-                <p className="text-3xl font-bold">{subscriptions.length}</p>
+                <p className="font-heading text-3xl font-bold">
+                  {subscriptions.length}
+                </p>
               </div>
-              <div className="p-3 rounded-full bg-blue-100">
-                <IconMail className="h-6 w-6 text-blue-500" />
+              <div className="rounded-lg bg-accent p-3">
+                <IconMail className="h-6 w-6 text-primary" />
               </div>
             </div>
           </CardContent>
@@ -181,12 +182,12 @@ const SubscriptionsPage = () => {
                 <p className="text-sm text-muted-foreground mb-1">
                   Active Subscribers
                 </p>
-                <p className="text-3xl font-bold">
+                <p className="font-heading text-3xl font-bold">
                   {activeSubscriptions.length}
                 </p>
               </div>
-              <div className="p-3 rounded-full bg-green-100">
-                <IconMail className="h-6 w-6 text-green-500" />
+              <div className="rounded-lg bg-accent p-3">
+                <IconMail className="h-6 w-6 text-[var(--brand-navy)]" />
               </div>
             </div>
           </CardContent>
@@ -199,12 +200,12 @@ const SubscriptionsPage = () => {
                 <p className="text-sm text-muted-foreground mb-1">
                   Unsubscribed
                 </p>
-                <p className="text-3xl font-bold">
+                <p className="font-heading text-3xl font-bold">
                   {subscriptions.length - activeSubscriptions.length}
                 </p>
               </div>
-              <div className="p-3 rounded-full bg-red-100">
-                <IconMail className="h-6 w-6 text-red-500" />
+              <div className="rounded-lg bg-rose-100 p-3 dark:bg-rose-950/40">
+                <IconMail className="h-6 w-6 text-destructive" />
               </div>
             </div>
           </CardContent>
@@ -258,7 +259,7 @@ const SubscriptionsPage = () => {
                       <td className="p-4 font-medium">{subscription.email}</td>
                       <td className="p-4 text-sm text-muted-foreground">
                         {new Date(
-                          subscription.subscribed_at
+                          subscription.subscribed_at,
                         ).toLocaleDateString()}
                       </td>
                       <td className="p-4">

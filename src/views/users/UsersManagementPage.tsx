@@ -1,13 +1,15 @@
 import { useMutation, useQuery } from "@apollo/client/react";
 import {
+  IconCamera,
   IconEdit,
   IconLoader2,
   IconMail,
+  IconMailForward,
   IconPlus,
   IconSearch,
   IconTrash,
 } from "@tabler/icons-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { toast } from "sonner";
 import { Badge } from "../../components/ui/badge";
@@ -24,7 +26,7 @@ import {
 import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
 import { Textarea } from "../../components/ui/textarea";
-import LoadingPage from "../../components/ui/loading-page";
+import PageSkeleton from "../../components/ui/page-skeleton";
 import {
   Select,
   SelectContent,
@@ -39,9 +41,13 @@ import {
   GET_ROLES,
   GET_USERS,
   INVITE_USER,
+  RESEND_VERIFICATION_EMAIL,
   UPDATE_USER,
 } from "../../graphql/magazine-operations";
-import type { GetRolesResult, GetUsersResult } from "../../types/magazine-graphql";
+import type {
+  GetRolesResult,
+  GetUsersResult,
+} from "../../types/magazine-graphql";
 import type { User as MagazineUser } from "../../redux/slices/magazineSlice";
 import {
   addUser,
@@ -51,9 +57,15 @@ import {
   updateUser,
 } from "../../redux/slices/magazineSlice";
 import type { RootState } from "../../redux/store";
+import { PageHeader } from "../../components/admin/PageHeader";
+import { badgeClassFor, roleBadgeClass } from "../../lib/status-colors";
+import { uploadMediaFile } from "../../lib/media-upload";
 
 function getErrorMessage(error: unknown, fallback: string): string {
-  const err = error as { graphQLErrors?: Array<{ message?: string }>; message?: string };
+  const err = error as {
+    graphQLErrors?: Array<{ message?: string }>;
+    message?: string;
+  };
   if (Array.isArray(err?.graphQLErrors) && err.graphQLErrors[0]?.message) {
     return err.graphQLErrors[0].message;
   }
@@ -63,9 +75,7 @@ function getErrorMessage(error: unknown, fallback: string): string {
 
 const UsersManagementPage = () => {
   const dispatch = useDispatch();
-  const { users } = useSelector(
-    (state: RootState) => state.magazine
-  );
+  const { users } = useSelector((state: RootState) => state.magazine);
 
   const [searchQuery, setSearchQuery] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
@@ -78,9 +88,12 @@ const UsersManagementPage = () => {
   const [phone, setPhone] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [bio, setBio] = useState("");
+  const [avatarUrl, setAvatarUrl] = useState("");
   const [selectedRole, setSelectedRole] = useState("");
   const [isActive, setIsActive] = useState(true);
   const [inviteEmail, setInviteEmail] = useState("");
+  const [avatarUploading, setAvatarUploading] = useState(false);
+  const avatarFileRef = useRef<HTMLInputElement>(null);
 
   // GraphQL Queries
   const { data, loading, refetch } = useQuery<GetUsersResult>(GET_USERS, {
@@ -101,6 +114,9 @@ const UsersManagementPage = () => {
     useMutation(UPDATE_USER);
   const [deleteUserMutation] = useMutation(DELETE_USER);
   const [inviteUserMutation] = useMutation(INVITE_USER);
+  const [resendVerificationMutation, { loading: resendLoading }] = useMutation(
+    RESEND_VERIFICATION_EMAIL,
+  );
 
   const isSubmitting = createLoading || updateLoading;
 
@@ -118,7 +134,7 @@ const UsersManagementPage = () => {
   const filteredUsers = users.filter(
     (user) =>
       user.display_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      user.email?.toLowerCase().includes(searchQuery.toLowerCase())
+      user.email?.toLowerCase().includes(searchQuery.toLowerCase()),
   );
 
   const openDialog = (user?: any) => {
@@ -128,6 +144,7 @@ const UsersManagementPage = () => {
       setPhone(user.phone || "");
       setDisplayName(user.display_name);
       setBio(user.bio || "");
+      setAvatarUrl(user.avatar_url || "");
       setSelectedRole(user.role.id);
       setIsActive(user.is_active);
     } else {
@@ -147,8 +164,23 @@ const UsersManagementPage = () => {
     setPhone("");
     setDisplayName("");
     setBio("");
+    setAvatarUrl("");
     setSelectedRole("");
     setIsActive(true);
+  };
+
+  const handleAvatarFile = async (file: File | null) => {
+    if (!file) return;
+    try {
+      setAvatarUploading(true);
+      const media = await uploadMediaFile(file);
+      setAvatarUrl(media.url);
+      toast.success("Photo uploaded");
+    } catch (error) {
+      toast.error(getErrorMessage(error, "Failed to upload photo"));
+    } finally {
+      setAvatarUploading(false);
+    }
   };
 
   const handleSubmit = async () => {
@@ -177,6 +209,7 @@ const UsersManagementPage = () => {
               phone: phone || undefined,
               display_name: displayName,
               bio: bio || undefined,
+              avatar_url: avatarUrl || undefined,
               role_id: selectedRole,
               is_active: isActive,
             },
@@ -192,13 +225,18 @@ const UsersManagementPage = () => {
               phone: phone || undefined,
               display_name: displayName,
               bio: bio || undefined,
+              avatar_url: avatarUrl || undefined,
               role_id: selectedRole,
               is_active: isActive,
             },
           },
         });
         dispatch(addUser((data as { createUser: MagazineUser }).createUser));
-        toast.success("User created successfully");
+        toast.success(
+          email
+            ? "User created. A verification email with login credentials was sent."
+            : "User created successfully",
+        );
       }
       closeDialog();
       refetch();
@@ -245,51 +283,50 @@ const UsersManagementPage = () => {
     }
   };
 
-  const getRoleBadge = (roleName: string) => {
-    const roleColors: Record<string, string> = {
-      administrator: "bg-red-500",
-      editor: "bg-purple-500",
-      reviewer: "bg-blue-500",
-      contributor: "bg-green-500",
-      reader: "bg-gray-500",
-    };
+  const handleResendVerification = async (id: string) => {
+    try {
+      await resendVerificationMutation({ variables: { id } });
+      toast.success("Verification email resent");
+    } catch (error) {
+      toast.error(
+        getErrorMessage(error, "Failed to resend verification email"),
+      );
+    }
+  };
 
+  const getRoleBadge = (roleName: string) => {
     return (
-      <Badge
-        className={`${
-          roleColors[roleName.toLowerCase()] || "bg-gray-500"
-        } text-white`}
-      >
+      <Badge className={badgeClassFor(roleBadgeClass, roleName)}>
         {roleName}
       </Badge>
     );
   };
 
   if (loading && users.length === 0) {
-    return <LoadingPage />;
+    return <PageSkeleton variant="table" />;
   }
 
   return (
-    <div className="p-6 space-y-6">
-      {/* Header */}
-      <div className="flex justify-between items-center">
-        <div>
-          <h1 className="text-3xl font-bold">Users Management</h1>
-          <p className="text-muted-foreground">
-            Manage contributors, editors, and reviewers
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <Button variant="outline" onClick={() => setIsInviteDialogOpen(true)}>
-            <IconMail className="mr-2 h-4 w-4" />
-            Invite User
-          </Button>
-          <Button onClick={() => openDialog()}>
-            <IconPlus className="mr-2 h-4 w-4" />
-            Add User
-          </Button>
-        </div>
-      </div>
+    <div className="space-y-6">
+      <PageHeader
+        title="Users Management"
+        subtitle="Manage contributors, editors, and reviewers"
+        actions={
+          <div className="flex gap-2">
+            <Button
+              variant="outline"
+              onClick={() => setIsInviteDialogOpen(true)}
+            >
+              <IconMail className="mr-2 h-4 w-4" />
+              Invite User
+            </Button>
+            <Button onClick={() => openDialog()}>
+              <IconPlus className="mr-2 h-4 w-4" />
+              Add User
+            </Button>
+          </div>
+        }
+      />
 
       {/* Filters */}
       <Card>
@@ -388,24 +425,58 @@ const UsersManagementPage = () => {
                       </td>
                       <td className="p-4">{getRoleBadge(user.role.name)}</td>
                       <td className="p-4">
-                        {user.is_active ? (
-                          <Badge
-                            variant="outline"
-                            className="bg-green-100 text-green-800"
-                          >
-                            Active
-                          </Badge>
-                        ) : (
-                          <Badge variant="outline" className="bg-gray-100">
-                            Inactive
-                          </Badge>
-                        )}
+                        <div className="flex flex-col gap-1.5">
+                          {user.is_active ? (
+                            <Badge
+                              variant="outline"
+                              className="w-fit bg-green-100 text-green-800"
+                            >
+                              Active
+                            </Badge>
+                          ) : (
+                            <Badge
+                              variant="outline"
+                              className="w-fit bg-gray-100"
+                            >
+                              Inactive
+                            </Badge>
+                          )}
+                          {user.email &&
+                            (user.email_verified ? (
+                              <Badge
+                                variant="outline"
+                                className="w-fit bg-[var(--brand-navy-light)]/15 text-[var(--brand-navy)]"
+                              >
+                                Email verified
+                              </Badge>
+                            ) : (
+                              <Badge
+                                variant="outline"
+                                className="w-fit bg-amber-100 text-amber-800"
+                              >
+                                Pending verification
+                              </Badge>
+                            ))}
+                        </div>
                       </td>
                       <td className="p-4 text-sm text-muted-foreground">
-                        {user.created_at ? new Date(user.created_at).toLocaleDateString() : "—"}
+                        {user.created_at
+                          ? new Date(user.created_at).toLocaleDateString()
+                          : "—"}
                       </td>
                       <td className="p-4">
                         <div className="flex justify-end gap-2">
+                          {user.email && !user.email_verified && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              title="Resend verification email"
+                              disabled={resendLoading}
+                              onClick={() => handleResendVerification(user.id)}
+                            >
+                              <IconMailForward className="h-4 w-4" />
+                            </Button>
+                          )}
                           <Button
                             size="sm"
                             variant="outline"
@@ -441,7 +512,7 @@ const UsersManagementPage = () => {
             <DialogDescription>
               {editingUser
                 ? "Update user information and permissions"
-                : "Create a new user account"}
+                : "Create a new user account. If an email is provided, they will receive a verification email with login credentials."}
             </DialogDescription>
           </DialogHeader>
 
@@ -480,12 +551,63 @@ const UsersManagementPage = () => {
             </div>
 
             <div>
+              <Label>Author photo</Label>
+              <div className="mt-2 flex items-center gap-4">
+                <div className="relative">
+                  <div className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-full bg-primary/10 text-lg font-semibold">
+                    {avatarUrl ? (
+                      <img
+                        src={avatarUrl}
+                        alt={displayName || "Author"}
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      (displayName || "?").charAt(0).toUpperCase()
+                    )}
+                  </div>
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="secondary"
+                    className="absolute -bottom-1 -right-1 h-7 w-7 rounded-full"
+                    onClick={() => avatarFileRef.current?.click()}
+                    disabled={avatarUploading}
+                    aria-label="Upload author photo"
+                  >
+                    {avatarUploading ? (
+                      <IconLoader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <IconCamera className="h-3.5 w-3.5" />
+                    )}
+                  </Button>
+                  <input
+                    ref={avatarFileRef}
+                    type="file"
+                    accept="image/jpeg,image/png,image/gif,image/webp"
+                    className="hidden"
+                    onChange={(e) => {
+                      void handleAvatarFile(e.target.files?.[0] ?? null);
+                      e.target.value = "";
+                    }}
+                  />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <Input
+                    value={avatarUrl}
+                    onChange={(e) => setAvatarUrl(e.target.value)}
+                    placeholder="Photo URL or upload an image"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div>
               <Label htmlFor="bio">Bio</Label>
               <Textarea
                 id="bio"
                 value={bio}
                 onChange={(e) => setBio(e.target.value)}
-                placeholder="Brief description"
+                placeholder="Brief author bio"
                 rows={4}
               />
             </div>
@@ -517,7 +639,11 @@ const UsersManagementPage = () => {
           </div>
 
           <DialogFooter>
-            <Button variant="outline" onClick={closeDialog} disabled={isSubmitting}>
+            <Button
+              variant="outline"
+              onClick={closeDialog}
+              disabled={isSubmitting}
+            >
               Cancel
             </Button>
             <Button onClick={handleSubmit} disabled={isSubmitting}>

@@ -10,6 +10,7 @@ export interface MagazineLoginResult {
       email?: string;
       display_name?: string;
       avatar_url?: string | null;
+      bio?: string | null;
       role?: { name: string } | null;
       is_active?: boolean;
       phone?: string;
@@ -23,6 +24,8 @@ export interface GetArticleResult {
     id: string;
     slug?: string;
     featured?: boolean;
+    is_anonymous?: boolean;
+    comments_enabled?: boolean;
     issue?: { id: string } | null;
     current_revision?: {
       title?: string;
@@ -46,7 +49,15 @@ export interface GetArticlesResult {
 }
 
 export interface GetCategoriesResult {
-  categories?: Array<{ id: string; name: string }>;
+  categories?: Array<{
+    id: string;
+    name: string;
+    slug?: string;
+    description?: string;
+    status?: string;
+    created_by?: string;
+    creator?: { id: string; display_name: string; email?: string };
+  }>;
 }
 
 export interface GetIssuesResult {
