@@ -196,7 +196,16 @@ const MagazineDashboard = () => {
     total_subscribers: 0,
   };
 
-  const staffStatCards = [
+  type StatCard = {
+    title: string;
+    value: string | number;
+    icon: typeof IconArticle;
+    color: string;
+    bgColor: string;
+    onClick?: () => void;
+  };
+
+  const staffStatCards: StatCard[] = [
     {
       title: "Total Articles",
       value: stats.total_articles,
@@ -241,7 +250,7 @@ const MagazineDashboard = () => {
     },
   ];
 
-  const contributorStatCards = [
+  const contributorStatCards: StatCard[] = [
     {
       title: "Drafts",
       value: draftArticles.length,
@@ -324,9 +333,9 @@ const MagazineDashboard = () => {
           <Card
             key={stat.title}
             className={`transition-transform hover:-translate-y-0.5 ${
-              "onClick" in stat && stat.onClick ? "cursor-pointer" : ""
+              stat.onClick ? "cursor-pointer" : ""
             }`}
-            onClick={"onClick" in stat ? stat.onClick : undefined}
+            onClick={stat.onClick}
           >
             <CardContent className="pt-6">
               <div className="flex items-center justify-between">

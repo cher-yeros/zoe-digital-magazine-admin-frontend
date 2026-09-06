@@ -28,6 +28,7 @@ export interface GetArticleResult {
     comments_enabled?: boolean;
     issue?: { id: string } | null;
     current_revision?: {
+      id?: string;
       title?: string;
       body?: string;
       excerpt?: string;

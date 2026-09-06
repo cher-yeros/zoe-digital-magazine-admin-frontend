@@ -33,7 +33,7 @@ const REFRESH_TOKEN_MUTATION = `
 `;
 
 const DEV_BASE_URL = "http://localhost:4000/graphql";
-const PROD_BASE_URL = "https://zoe.finaloopai.com/graphql";
+const PROD_BASE_URL = "https://zoe.shevadigitals.com/graphql";
 const GRAPHQL_URL = import.meta.env.PROD ? PROD_BASE_URL : DEV_BASE_URL;
 
 const getPreferredStorage = () => {
@@ -108,7 +108,7 @@ const refreshAccessToken = async (): Promise<string> => {
     updateTokens({
       accessToken: access_token,
       refreshToken: newRefreshToken,
-    })
+    }),
   );
   persistTokens(access_token, newRefreshToken);
 
@@ -127,7 +127,7 @@ const errorLink = onError(
       graphQLErrors?.some(
         (err: GraphQLError) =>
           err.extensions?.code === "UNAUTHENTICATED" ||
-          err.extensions?.code === "UNAUTHORIZED"
+          err.extensions?.code === "UNAUTHORIZED",
       ) ||
       (networkError as { statusCode?: number } | undefined)?.statusCode === 401;
 
@@ -191,7 +191,7 @@ const errorLink = onError(
           isRefreshing = false;
         });
     });
-  }
+  },
 );
 
 // HTTP Link
