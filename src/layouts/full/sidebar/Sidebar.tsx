@@ -70,9 +70,7 @@ const editorNavigation: NavGroup[] = [
   },
   {
     label: "Community",
-    items: [
-      { name: "Comments", href: "/admin/comments", icon: MessageSquare },
-    ],
+    items: [{ name: "Comments", href: "/admin/comments", icon: MessageSquare }],
   },
 ];
 
@@ -191,7 +189,7 @@ const Sidebar = () => {
           </div>
         </div>
 
-        <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-5">
+        <nav className="sidebar-scroll flex-1 space-y-5 overflow-y-auto px-3 py-5">
           {navigation.map((group) => (
             <div key={group.label}>
               <p className="mb-2 px-3 text-[0.65rem] font-semibold uppercase tracking-[0.12em] text-white/45">

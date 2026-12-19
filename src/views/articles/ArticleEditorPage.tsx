@@ -1,9 +1,13 @@
 import {
   IconArrowLeft,
   IconDeviceFloppy,
+  IconLoader2,
   IconMessage,
+  IconPhoto,
   IconRocket,
   IconSend,
+  IconTrash,
+  IconUpload,
 } from "@tabler/icons-react";
 import { GraphQLError } from "graphql";
 import { useEffect, useRef, useState } from "react";
@@ -53,6 +57,7 @@ import { useMutation, useQuery } from "@apollo/client/react";
 import { PageHeader } from "../../components/admin/PageHeader";
 import { parseMetadata, parseStringList, slugify } from "../../lib/slug";
 import { resolveMediaUrl } from "../../lib/brand";
+import { uploadMediaFile } from "../../lib/media-upload";
 
 type ReviewCommentItem = {
   id: string;
@@ -107,6 +112,9 @@ const ArticleEditorPage = () => {
   const [scheduledFor, setScheduledFor] = useState("");
   const [language, setLanguage] = useState("am");
   const [coverImageUrl, setCoverImageUrl] = useState("");
+  const [coverUploading, setCoverUploading] = useState(false);
+  const [showCoverUrlField, setShowCoverUrlField] = useState(false);
+  const coverFileRef = useRef<HTMLInputElement>(null);
   const [contentType, setContentType] = useState("article");
   const [authorLabel, setAuthorLabel] = useState("");
   const [songTitle, setSongTitle] = useState("");
@@ -208,6 +216,23 @@ const ArticleEditorPage = () => {
     }
   }, [title, isEditMode, canAuthorArticles]);
 
+  const handleCoverFile = async (file: File | null) => {
+    if (!file) return;
+
+    try {
+      setCoverUploading(true);
+      const media = await uploadMediaFile(file);
+      setCoverImageUrl(media.url);
+      toast.success("Cover image uploaded. Save to keep it on the article.");
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "Failed to upload cover image",
+      );
+    } finally {
+      setCoverUploading(false);
+    }
+  };
+
   const handleAddTag = (e: React.KeyboardEvent) => {
     if (e.key === "Enter" && tagInput.trim()) {
       e.preventDefault();
@@ -230,6 +255,11 @@ const ArticleEditorPage = () => {
       toast.error(
         "Only contributors, editors, and administrators can save drafts or submit",
       );
+      return null;
+    }
+
+    if (coverUploading) {
+      toast.error("Wait for the cover image to finish uploading");
       return null;
     }
 
@@ -445,76 +475,82 @@ const ArticleEditorPage = () => {
   return (
     <div className="space-y-6">
       <div className="sticky top-0 z-20 -mx-4 border-b border-border/70 bg-background/90 px-4 py-3 backdrop-blur md:-mx-6 md:px-6 lg:-mx-8 lg:px-8">
-      <PageHeader
-        className="mb-0"
-        title={
-          isReviewOnly
-            ? "Review Article"
-            : isEditMode
-              ? "Edit Article"
-              : "New Article"
-        }
-        subtitle={
-          isReviewOnly
-            ? "Read the submission and leave notes for editors"
-            : isEditMode
-              ? "Save with Ctrl+S. Publish when the piece is ready for readers."
-              : "Write the piece, choose a section, then save or publish."
-        }
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge className={badgeClassFor(statusBadgeClass, status)}>
-              {status.replace("_", " ")}
-            </Badge>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => navigate(backPath)}
-              aria-label="Back"
-            >
-              <IconArrowLeft className="h-4 w-4" />
-            </Button>
-            {canAuthorArticles && (
-              <>
-                <Button
-                  variant="outline"
-                  onClick={handleDraft}
-                  disabled={creating || updating || publishing}
-                >
-                  <IconDeviceFloppy className="mr-2 h-4 w-4" />
-                  Save draft
-                </Button>
-                <Button
-                  variant="outline"
-                  onClick={handleSubmit}
-                  disabled={creating || updating || publishing}
-                >
-                  <IconSend className="mr-2 h-4 w-4" />
-                  Submit
-                </Button>
-                {canPublish ? (
-                  <Button
-                    onClick={handlePublish}
-                    disabled={creating || updating || publishing}
-                  >
-                    <IconRocket className="mr-2 h-4 w-4" />
-                    {publishing ? "Publishing..." : "Publish"}
-                  </Button>
-                ) : null}
-              </>
-            )}
-            {isReviewOnly && (
+        <PageHeader
+          className="mb-0"
+          title={
+            isReviewOnly
+              ? "Review Article"
+              : isEditMode
+                ? "Edit Article"
+                : "New Article"
+          }
+          subtitle={
+            isReviewOnly
+              ? "Read the submission and leave notes for editors"
+              : isEditMode
+                ? "Save with Ctrl+S. Publish when the piece is ready for readers."
+                : "Write the piece, choose a section, then save or publish."
+          }
+          actions={
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge className={badgeClassFor(statusBadgeClass, status)}>
+                {status.replace("_", " ")}
+              </Badge>
               <Button
-                onClick={handleSaveComments}
-                disabled={savingComments || !reviewComment.trim()}
+                variant="outline"
+                size="sm"
+                onClick={() => navigate(backPath)}
+                aria-label="Back"
               >
-                <IconMessage className="mr-2 h-4 w-4" />
-                Save Comments
+                <IconArrowLeft className="h-4 w-4" />
               </Button>
-            )}
-          </div>
-        }
-      />
+              {canAuthorArticles && (
+                <>
+                  <Button
+                    variant="outline"
+                    onClick={handleDraft}
+                    disabled={
+                      creating || updating || publishing || coverUploading
+                    }
+                  >
+                    <IconDeviceFloppy className="mr-2 h-4 w-4" />
+                    Save draft
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={handleSubmit}
+                    disabled={
+                      creating || updating || publishing || coverUploading
+                    }
+                  >
+                    <IconSend className="mr-2 h-4 w-4" />
+                    Submit
+                  </Button>
+                  {canPublish ? (
+                    <Button
+                      onClick={handlePublish}
+                      disabled={
+                        creating || updating || publishing || coverUploading
+                      }
+                    >
+                      <IconRocket className="mr-2 h-4 w-4" />
+                      {publishing ? "Publishing..." : "Publish"}
+                    </Button>
+                  ) : null}
+                </>
+              )}
+              {isReviewOnly && (
+                <Button
+                  onClick={handleSaveComments}
+                  disabled={savingComments || !reviewComment.trim()}
+                >
+                  <IconMessage className="mr-2 h-4 w-4" />
+                  Save Comments
+                </Button>
+              )}
+            </div>
+          }
+        />
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
@@ -696,7 +732,8 @@ const ArticleEditorPage = () => {
                 )}
                 {status === "published" ? (
                   <p className="mt-1 text-xs text-muted-foreground">
-                    Saving creates a new revision. Publish again to update the public site.
+                    Saving creates a new revision. Publish again to update the
+                    public site.
                   </p>
                 ) : null}
               </div>
@@ -777,28 +814,122 @@ const ArticleEditorPage = () => {
             </CardContent>
           </Card>
 
-              {!isReviewOnly && (
+          {!isReviewOnly && (
             <>
               <Card>
                 <CardHeader>
                   <h3 className="font-semibold">Public presentation</h3>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                  <div>
-                    <Label htmlFor="coverImageUrl">Cover image URL</Label>
-                    <Input
-                      id="coverImageUrl"
-                      value={coverImageUrl}
-                      onChange={(e) => setCoverImageUrl(e.target.value)}
-                      placeholder="/images/worship.jpg"
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <Label htmlFor="coverImageFile">Cover image</Label>
+                      <button
+                        type="button"
+                        className="text-xs font-medium text-primary hover:underline"
+                        onClick={() => setShowCoverUrlField((value) => !value)}
+                      >
+                        {showCoverUrlField ? "Hide image URL" : "Use image URL"}
+                      </button>
+                    </div>
+                    <input
+                      ref={coverFileRef}
+                      id="coverImageFile"
+                      type="file"
+                      accept="image/jpeg,image/png,image/gif,image/webp"
+                      className="hidden"
+                      onChange={(e) => {
+                        void handleCoverFile(e.target.files?.[0] ?? null);
+                        e.target.value = "";
+                      }}
                     />
-                    {coverImageUrl ? (
-                      <img
-                        src={resolveMediaUrl(coverImageUrl)}
-                        alt="Cover preview"
-                        className="mt-2 h-28 w-full rounded-lg object-cover"
-                      />
+                    <button
+                      type="button"
+                      onClick={() => coverFileRef.current?.click()}
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                      }}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        void handleCoverFile(e.dataTransfer.files?.[0] ?? null);
+                      }}
+                      disabled={coverUploading}
+                      className="relative flex min-h-32 w-full flex-col items-center justify-center overflow-hidden rounded-lg border border-dashed border-border bg-muted/20 text-left transition hover:border-primary/40 hover:bg-muted/40 disabled:cursor-wait disabled:opacity-70"
+                    >
+                      {coverImageUrl ? (
+                        <img
+                          src={resolveMediaUrl(coverImageUrl)}
+                          alt="Cover preview"
+                          className="h-36 w-full object-cover"
+                        />
+                      ) : (
+                        <div className="flex flex-col items-center gap-2 px-4 py-8 text-center">
+                          {coverUploading ? (
+                            <IconLoader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+                          ) : (
+                            <IconPhoto className="h-6 w-6 text-muted-foreground" />
+                          )}
+                          <p className="text-sm font-medium text-foreground">
+                            {coverUploading
+                              ? "Uploading cover…"
+                              : "Upload a cover image"}
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            JPEG, PNG, GIF, or WebP up to 10MB
+                          </p>
+                        </div>
+                      )}
+                      {coverUploading && coverImageUrl ? (
+                        <div className="absolute inset-0 flex items-center justify-center bg-background/70">
+                          <IconLoader2 className="h-6 w-6 animate-spin text-primary" />
+                        </div>
+                      ) : null}
+                    </button>
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => coverFileRef.current?.click()}
+                        disabled={coverUploading}
+                      >
+                        {coverUploading ? (
+                          <IconLoader2 className="mr-2 h-4 w-4 animate-spin" />
+                        ) : (
+                          <IconUpload className="mr-2 h-4 w-4" />
+                        )}
+                        {coverImageUrl ? "Change image" : "Upload image"}
+                      </Button>
+                      {coverImageUrl ? (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setCoverImageUrl("")}
+                          disabled={coverUploading}
+                        >
+                          <IconTrash className="mr-2 h-4 w-4 text-destructive" />
+                          Remove
+                        </Button>
+                      ) : null}
+                    </div>
+                    {showCoverUrlField ? (
+                      <div className="space-y-2">
+                        <Label htmlFor="coverImageUrl">Cover image URL</Label>
+                        <Input
+                          id="coverImageUrl"
+                          value={coverImageUrl}
+                          onChange={(e) => setCoverImageUrl(e.target.value)}
+                          placeholder="/images/worship.jpg or uploaded image URL"
+                        />
+                      </div>
                     ) : null}
+                    <p className="text-xs text-muted-foreground">
+                      Drop an image here or choose a file. Save the article to
+                      keep the cover.
+                    </p>
                   </div>
                   <div>
                     <Label htmlFor="contentType">Content type</Label>
@@ -809,7 +940,9 @@ const ArticleEditorPage = () => {
                       <SelectContent>
                         <SelectItem value="article">Article</SelectItem>
                         <SelectItem value="poetry">Poetry</SelectItem>
-                        <SelectItem value="song">Song recommendation</SelectItem>
+                        <SelectItem value="song">
+                          Song recommendation
+                        </SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
