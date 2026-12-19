@@ -1,10 +1,20 @@
 import { Button } from "@/components/ui/button";
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
 import { uploadMediaFile } from "@/lib/media-upload";
@@ -47,6 +57,14 @@ type RichTextEditorProps = {
   readOnly?: boolean;
 };
 
+function normalizeEditorHtml(html: string) {
+  const trimmed = (html || "").trim();
+  if (!trimmed || trimmed === "<p></p>" || trimmed === "<p><br></p>") {
+    return "";
+  }
+  return trimmed;
+}
+
 function ToolbarButton({
   active,
   disabled,
@@ -85,6 +103,10 @@ export default function RichTextEditor({
 }: RichTextEditorProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
+  const [linkDialogOpen, setLinkDialogOpen] = useState(false);
+  const [linkUrl, setLinkUrl] = useState("https://");
+  const applyingExternalValue = useRef(false);
+  const hydrated = useRef(false);
 
   const editor = useEditor({
     immediatelyRender: false,
@@ -118,7 +140,7 @@ export default function RichTextEditor({
         },
       }),
       Placeholder.configure({
-        placeholder: "Start writing your article…",
+        placeholder: "ጽሑፉን እዚህ ይጻፉ… / Start writing your article…",
       }),
       TextAlign.configure({
         types: ["heading", "paragraph"],
@@ -131,6 +153,7 @@ export default function RichTextEditor({
       },
     },
     onUpdate: ({ editor: current }) => {
+      if (!hydrated.current || applyingExternalValue.current) return;
       onChange(current.getHTML());
     },
   });
@@ -142,11 +165,27 @@ export default function RichTextEditor({
 
   useEffect(() => {
     if (!editor) return;
-    if (editor.isFocused) return;
     const next = value || "";
-    if (next !== editor.getHTML()) {
-      editor.commands.setContent(next, { emitUpdate: false });
+    const current = editor.getHTML();
+    if (normalizeEditorHtml(next) === normalizeEditorHtml(current)) {
+      hydrated.current = true;
+      return;
     }
+
+    // Keep in-progress typing, but always restore loaded article HTML
+    // if the editor is still empty after the parent value arrives.
+    if (
+      hydrated.current &&
+      editor.isFocused &&
+      normalizeEditorHtml(current)
+    ) {
+      return;
+    }
+
+    applyingExternalValue.current = true;
+    editor.commands.setContent(next, { emitUpdate: false });
+    applyingExternalValue.current = false;
+    hydrated.current = true;
   }, [editor, value]);
 
   if (!editor) {
@@ -175,18 +214,23 @@ export default function RichTextEditor({
 
   const setLink = () => {
     const previous = editor.getAttributes("link").href as string | undefined;
-    const url = window.prompt("Enter link URL", previous || "https://");
-    if (url === null) return;
-    if (url.trim() === "") {
-      editor.chain().focus().extendMarkRange("link").unsetLink().run();
-      return;
+    setLinkUrl(previous || "https://");
+    setLinkDialogOpen(true);
+  };
+
+  const applyLink = () => {
+    const url = linkUrl.trim();
+    if (!url) {
+      editor?.chain().focus().extendMarkRange("link").unsetLink().run();
+    } else {
+      editor
+        ?.chain()
+        .focus()
+        .extendMarkRange("link")
+        .setLink({ href: url })
+        .run();
     }
-    editor
-      .chain()
-      .focus()
-      .extendMarkRange("link")
-      .setLink({ href: url.trim() })
-      .run();
+    setLinkDialogOpen(false);
   };
 
   const handleImageSelected = async (
@@ -433,6 +477,44 @@ export default function RichTextEditor({
       )}
 
       <EditorContent editor={editor} />
+
+      <Dialog open={linkDialogOpen} onOpenChange={setLinkDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Insert link</DialogTitle>
+            <DialogDescription>
+              Paste a URL, or leave the field empty to remove the current link.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2">
+            <Label htmlFor="article-link-url">URL</Label>
+            <Input
+              id="article-link-url"
+              value={linkUrl}
+              onChange={(event) => setLinkUrl(event.target.value)}
+              placeholder="https://"
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  applyLink();
+                }
+              }}
+            />
+          </div>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setLinkDialogOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button type="button" onClick={applyLink}>
+              Apply link
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

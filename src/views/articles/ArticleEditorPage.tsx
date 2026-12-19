@@ -2,10 +2,11 @@ import {
   IconArrowLeft,
   IconDeviceFloppy,
   IconMessage,
+  IconRocket,
   IconSend,
 } from "@tabler/icons-react";
 import { GraphQLError } from "graphql";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
@@ -24,6 +25,7 @@ import {
 } from "../../components/ui/select";
 import { Switch } from "../../components/ui/switch";
 import { Textarea } from "../../components/ui/textarea";
+import { Badge } from "../../components/ui/badge";
 import {
   CREATE_ARTICLE,
   CREATE_REVISION,
@@ -31,9 +33,11 @@ import {
   GET_ARTICLE_ACTIVITY,
   GET_CATEGORIES,
   GET_ISSUES,
+  PUBLISH_REVISION,
   REVIEW_REVISION,
   UPDATE_ARTICLE,
 } from "../../graphql/magazine-operations";
+import { badgeClassFor, statusBadgeClass } from "../../lib/status-colors";
 import type {
   CreateArticleResult,
   CreateRevisionResult,
@@ -47,6 +51,8 @@ import { getRoleName } from "../../redux/slices/authSlice";
 import type { RootState } from "../../redux/store";
 import { useMutation, useQuery } from "@apollo/client/react";
 import { PageHeader } from "../../components/admin/PageHeader";
+import { parseMetadata, parseStringList, slugify } from "../../lib/slug";
+import { resolveMediaUrl } from "../../lib/brand";
 
 type ReviewCommentItem = {
   id: string;
@@ -70,8 +76,11 @@ const ArticleEditorPage = () => {
 
   const resolvedArticleId = articleId || id;
   const isEditMode = !!resolvedArticleId;
-  const canAuthorArticles = ["contributor", "editor"].includes(roleName);
-  const isReviewOnly = ["reviewer", "administrator"].includes(roleName);
+  const canAuthorArticles = ["contributor", "editor", "administrator"].includes(
+    roleName,
+  );
+  const canPublish = ["editor", "administrator"].includes(roleName);
+  const isReviewOnly = roleName === "reviewer";
 
   const getErrorMessage = (error: unknown): string => {
     if (error instanceof GraphQLError) {
@@ -96,7 +105,17 @@ const ArticleEditorPage = () => {
   const [status, setStatus] = useState("draft");
   const [editorNotes, setEditorNotes] = useState("");
   const [scheduledFor, setScheduledFor] = useState("");
-  const [language, setLanguage] = useState("en");
+  const [language, setLanguage] = useState("am");
+  const [coverImageUrl, setCoverImageUrl] = useState("");
+  const [contentType, setContentType] = useState("article");
+  const [authorLabel, setAuthorLabel] = useState("");
+  const [songTitle, setSongTitle] = useState("");
+  const [artist, setArtist] = useState("");
+  const [album, setAlbum] = useState("");
+  const [year, setYear] = useState("");
+  const [arranger, setArranger] = useState("");
+  const [mix, setMix] = useState("");
+  const [lyrics, setLyrics] = useState("");
   const [tagInput, setTagInput] = useState("");
   const [reviewComment, setReviewComment] = useState("");
   const [activeRevisionId, setActiveRevisionId] = useState(revisionId || "");
@@ -106,6 +125,7 @@ const ArticleEditorPage = () => {
     useQuery<GetArticleResult>(GET_ARTICLE, {
       variables: { id: resolvedArticleId },
       skip: !isEditMode,
+      fetchPolicy: "cache-and-network",
     });
 
   const { data: activityData, refetch: refetchActivity } =
@@ -135,19 +155,22 @@ const ArticleEditorPage = () => {
     useMutation<CreateRevisionResult>(CREATE_REVISION);
   const [reviewRevisionMutation, { loading: savingComments }] =
     useMutation(REVIEW_REVISION);
+  const [publishRevisionMutation, { loading: publishing }] =
+    useMutation(PUBLISH_REVISION);
 
   // Load article data in edit mode
   useEffect(() => {
     if (articleData?.article) {
       const article = articleData.article;
       const revision = article.current_revision;
+      const metadata = parseMetadata(article.metadata);
 
       setTitle(revision?.title || "");
       setSlug(article.slug || "");
       setBody(revision?.body || "");
       setExcerpt(revision?.excerpt || "");
-      setTags(revision?.tags || []);
-      setSelectedCategories(revision?.categories || []);
+      setTags(parseStringList(revision?.tags));
+      setSelectedCategories(parseStringList(revision?.categories));
       setSelectedIssue(article.issue?.id || "");
       setFeatured(article.featured || false);
       setIsAnonymous(article.is_anonymous || false);
@@ -159,7 +182,21 @@ const ArticleEditorPage = () => {
       setStatus(revision?.status || "draft");
       setEditorNotes(revision?.editor_notes || "");
       setScheduledFor(revision?.scheduled_for || "");
-      setLanguage(revision?.language || "en");
+      setLanguage(revision?.language || "am");
+      setCoverImageUrl(String(metadata.cover_image_url || ""));
+      setContentType(String(metadata.content_type || "article"));
+      setAuthorLabel(String(metadata.author_label || ""));
+      setSongTitle(String(metadata.song_title || ""));
+      setArtist(String(metadata.artist || ""));
+      setAlbum(String(metadata.album || ""));
+      setYear(String(metadata.year || ""));
+      setArranger(String(metadata.arranger || ""));
+      setMix(String(metadata.mix || ""));
+      setLyrics(
+        Array.isArray(metadata.lyrics)
+          ? metadata.lyrics.map(String).join("\n")
+          : String(metadata.lyrics || ""),
+      );
       setActiveRevisionId(revisionId || revision?.id || "");
     }
   }, [articleData, revisionId]);
@@ -167,13 +204,7 @@ const ArticleEditorPage = () => {
   // Auto-generate slug from title
   useEffect(() => {
     if (title && !isEditMode && canAuthorArticles) {
-      const generatedSlug = title
-        .toLowerCase()
-        .replace(/[^\w\s-]/g, "")
-        .replace(/\s+/g, "-")
-        .replace(/-+/g, "-")
-        .trim();
-      setSlug(generatedSlug);
+      setSlug(slugify(title));
     }
   }, [title, isEditMode, canAuthorArticles]);
 
@@ -191,23 +222,56 @@ const ArticleEditorPage = () => {
     setTags(tags.filter((tag) => tag !== tagToRemove));
   };
 
-  const handleSave = async (saveStatus: string = "draft") => {
+  const handleSave = async (
+    saveStatus: string = "draft",
+    options?: { silent?: boolean; stay?: boolean },
+  ) => {
     if (!canAuthorArticles) {
-      toast.error("Only contributors and editors can save drafts or submit");
-      return;
+      toast.error(
+        "Only contributors, editors, and administrators can save drafts or submit",
+      );
+      return null;
     }
 
     if (!title.trim()) {
       toast.error("Title is required");
-      return;
+      return null;
     }
 
     if (!slug.trim()) {
       toast.error("Slug is required");
-      return;
+      return null;
+    }
+
+    const plainBody = body
+      .replace(/<[^>]+>/g, " ")
+      .replace(/&nbsp;/g, " ")
+      .trim();
+    if (
+      (saveStatus === "submitted" || saveStatus === "approved") &&
+      !plainBody &&
+      !lyrics.trim()
+    ) {
+      toast.error("Add article body or poem/song lines before submitting");
+      return null;
     }
 
     try {
+      const metadata = {
+        cover_image_url: coverImageUrl || null,
+        content_type: contentType,
+        author_label: authorLabel || null,
+        song_title: songTitle || null,
+        artist: artist || null,
+        album: album || null,
+        year: year || null,
+        arranger: arranger || null,
+        mix: mix || null,
+        lyrics: lyrics
+          ? lyrics.split("\n").map((line) => line.trimEnd())
+          : null,
+      };
+
       const baseRevisionInput = {
         title,
         body,
@@ -234,6 +298,7 @@ const ArticleEditorPage = () => {
               is_anonymous: isAnonymous,
               comments_enabled: commentsEnabled,
               issue_id: selectedIssue || null,
+              metadata,
             },
           },
         });
@@ -247,8 +312,13 @@ const ArticleEditorPage = () => {
           },
         });
 
+        const revisionId = data?.createRevision?.id || "";
+        if (revisionId) setActiveRevisionId(revisionId);
         dispatch(updateArticle(data!.createRevision! as Article));
-        toast.success("Article revision created successfully");
+        if (!options?.silent) {
+          toast.success("Article revision saved");
+        }
+        return { articleId: resolvedArticleId, revisionId };
       } else {
         const { data } = await createArticleMutation({
           variables: {
@@ -258,19 +328,27 @@ const ArticleEditorPage = () => {
               is_anonymous: isAnonymous,
               comments_enabled: commentsEnabled,
               issue_id: selectedIssue || undefined,
+              metadata,
               revision: revisionInput,
             },
           },
         });
 
         const article = data!.createArticle!.article! as Article;
+        const revisionId = data?.createArticle?.revision?.id || "";
         dispatch(addArticle(article as Article));
-        toast.success("Article created successfully");
-        navigate(`/admin/articles/${String(article.id)}/edit`);
+        if (!options?.silent) {
+          toast.success("Article created successfully");
+        }
+        if (!options?.stay) {
+          navigate(`/admin/articles/${String(article.id)}/edit`);
+        }
+        return { articleId: String(article.id), revisionId };
       }
     } catch (error) {
       console.log("Save error:", error);
       toast.error(getErrorMessage(error));
+      return null;
     }
   };
 
@@ -306,7 +384,51 @@ const ArticleEditorPage = () => {
   const handleSubmit = () => handleSave("submitted");
   const handleDraft = () => handleSave("draft");
 
+  const handlePublish = async () => {
+    if (!canPublish) {
+      toast.error("Only editors and administrators can publish");
+      return;
+    }
+
+    const saved = await handleSave("approved", { silent: true, stay: true });
+    if (!saved?.revisionId) {
+      toast.error("Save the article before publishing");
+      return;
+    }
+
+    try {
+      await publishRevisionMutation({
+        variables: {
+          id: saved.revisionId,
+          input: { notify: false },
+        },
+      });
+      setStatus("published");
+      toast.success("Article published to the public site");
+      if (!isEditMode) {
+        navigate(`/admin/articles/${saved.articleId}/edit`);
+      }
+    } catch (error) {
+      toast.error(getErrorMessage(error));
+    }
+  };
+
   const backPath = isReviewOnly ? "/admin/submissions" : "/admin/articles";
+  const saveDraftRef = useRef(handleDraft);
+  saveDraftRef.current = handleDraft;
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "s") {
+        event.preventDefault();
+        if (canAuthorArticles) {
+          void saveDraftRef.current();
+        }
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [canAuthorArticles]);
 
   // Prefer comments for the active revision when activity returns mixed list
   const revisionComments = (activityData?.articleActivity?.review_comments ||
@@ -322,7 +444,9 @@ const ArticleEditorPage = () => {
 
   return (
     <div className="space-y-6">
+      <div className="sticky top-0 z-20 -mx-4 border-b border-border/70 bg-background/90 px-4 py-3 backdrop-blur md:-mx-6 md:px-6 lg:-mx-8 lg:px-8">
       <PageHeader
+        className="mb-0"
         title={
           isReviewOnly
             ? "Review Article"
@@ -334,15 +458,19 @@ const ArticleEditorPage = () => {
           isReviewOnly
             ? "Read the submission and leave notes for editors"
             : isEditMode
-              ? "Create a new revision"
-              : "Create your article"
+              ? "Save with Ctrl+S. Publish when the piece is ready for readers."
+              : "Write the piece, choose a section, then save or publish."
         }
         actions={
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge className={badgeClassFor(statusBadgeClass, status)}>
+              {status.replace("_", " ")}
+            </Badge>
             <Button
               variant="outline"
               size="sm"
               onClick={() => navigate(backPath)}
+              aria-label="Back"
             >
               <IconArrowLeft className="h-4 w-4" />
             </Button>
@@ -351,15 +479,28 @@ const ArticleEditorPage = () => {
                 <Button
                   variant="outline"
                   onClick={handleDraft}
-                  disabled={creating || updating}
+                  disabled={creating || updating || publishing}
                 >
                   <IconDeviceFloppy className="mr-2 h-4 w-4" />
-                  Save as Draft
+                  Save draft
                 </Button>
-                <Button onClick={handleSubmit} disabled={creating || updating}>
+                <Button
+                  variant="outline"
+                  onClick={handleSubmit}
+                  disabled={creating || updating || publishing}
+                >
                   <IconSend className="mr-2 h-4 w-4" />
-                  Submit for Review
+                  Submit
                 </Button>
+                {canPublish ? (
+                  <Button
+                    onClick={handlePublish}
+                    disabled={creating || updating || publishing}
+                  >
+                    <IconRocket className="mr-2 h-4 w-4" />
+                    {publishing ? "Publishing..." : "Publish"}
+                  </Button>
+                ) : null}
               </>
             )}
             {isReviewOnly && (
@@ -374,10 +515,11 @@ const ArticleEditorPage = () => {
           </div>
         }
       />
+      </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         {/* Main Editor */}
-        <div className="lg:col-span-2 space-y-6">
+        <div className="space-y-6 lg:col-span-2">
           <Card>
             <CardHeader>
               <h2 className="text-xl font-semibold">Article Content</h2>
@@ -389,7 +531,7 @@ const ArticleEditorPage = () => {
                   id="title"
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  placeholder="Enter article title"
+                  placeholder="ርዕስ / Article title"
                   className="text-lg font-semibold"
                   disabled={isReviewOnly}
                 />
@@ -412,7 +554,7 @@ const ArticleEditorPage = () => {
                   id="excerpt"
                   value={excerpt}
                   onChange={(e) => setExcerpt(e.target.value)}
-                  placeholder="Brief summary of the article"
+                  placeholder="አጭር ማጠቃለያ for cards and search"
                   rows={3}
                   disabled={isReviewOnly}
                 />
@@ -524,7 +666,7 @@ const ArticleEditorPage = () => {
         </div>
 
         {/* Sidebar */}
-        <div className="space-y-6">
+        <div className="space-y-6 lg:sticky lg:top-28 lg:self-start">
           <Card>
             <CardHeader>
               <h3 className="font-semibold">Metadata</h3>
@@ -532,7 +674,7 @@ const ArticleEditorPage = () => {
             <CardContent className="space-y-4">
               <div>
                 <Label htmlFor="status">Status</Label>
-                {isReviewOnly ? (
+                {isReviewOnly || status === "published" ? (
                   <Input
                     id="status"
                     value={status.replace("_", " ")}
@@ -552,6 +694,11 @@ const ArticleEditorPage = () => {
                     </SelectContent>
                   </Select>
                 )}
+                {status === "published" ? (
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Saving creates a new revision. Publish again to update the public site.
+                  </p>
+                ) : null}
               </div>
 
               <div>
@@ -630,40 +777,162 @@ const ArticleEditorPage = () => {
             </CardContent>
           </Card>
 
-          {!isReviewOnly && (
+              {!isReviewOnly && (
             <>
               <Card>
                 <CardHeader>
-                  <h3 className="font-semibold">Categories</h3>
+                  <h3 className="font-semibold">Public presentation</h3>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div>
+                    <Label htmlFor="coverImageUrl">Cover image URL</Label>
+                    <Input
+                      id="coverImageUrl"
+                      value={coverImageUrl}
+                      onChange={(e) => setCoverImageUrl(e.target.value)}
+                      placeholder="/images/worship.jpg"
+                    />
+                    {coverImageUrl ? (
+                      <img
+                        src={resolveMediaUrl(coverImageUrl)}
+                        alt="Cover preview"
+                        className="mt-2 h-28 w-full rounded-lg object-cover"
+                      />
+                    ) : null}
+                  </div>
+                  <div>
+                    <Label htmlFor="contentType">Content type</Label>
+                    <Select value={contentType} onValueChange={setContentType}>
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="article">Article</SelectItem>
+                        <SelectItem value="poetry">Poetry</SelectItem>
+                        <SelectItem value="song">Song recommendation</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div>
+                    <Label htmlFor="authorLabel">Author label</Label>
+                    <Input
+                      id="authorLabel"
+                      value={authorLabel}
+                      onChange={(e) => setAuthorLabel(e.target.value)}
+                      placeholder="Shown on the public site"
+                    />
+                  </div>
+                  {contentType === "song" && (
+                    <>
+                      <div>
+                        <Label htmlFor="songTitle">Song title</Label>
+                        <Input
+                          id="songTitle"
+                          value={songTitle}
+                          onChange={(e) => setSongTitle(e.target.value)}
+                        />
+                      </div>
+                      <div>
+                        <Label htmlFor="artist">Artist</Label>
+                        <Input
+                          id="artist"
+                          value={artist}
+                          onChange={(e) => setArtist(e.target.value)}
+                        />
+                      </div>
+                      <div>
+                        <Label htmlFor="album">Album</Label>
+                        <Input
+                          id="album"
+                          value={album}
+                          onChange={(e) => setAlbum(e.target.value)}
+                        />
+                      </div>
+                      <div>
+                        <Label htmlFor="year">Year</Label>
+                        <Input
+                          id="year"
+                          value={year}
+                          onChange={(e) => setYear(e.target.value)}
+                        />
+                      </div>
+                      <div>
+                        <Label htmlFor="arranger">Arranger</Label>
+                        <Input
+                          id="arranger"
+                          value={arranger}
+                          onChange={(e) => setArranger(e.target.value)}
+                        />
+                      </div>
+                      <div>
+                        <Label htmlFor="mix">Mix</Label>
+                        <Input
+                          id="mix"
+                          value={mix}
+                          onChange={(e) => setMix(e.target.value)}
+                        />
+                      </div>
+                      <div>
+                        <Label htmlFor="lyrics">Lyrics</Label>
+                        <Textarea
+                          id="lyrics"
+                          value={lyrics}
+                          onChange={(e) => setLyrics(e.target.value)}
+                          rows={8}
+                          placeholder="One line per row"
+                        />
+                      </div>
+                    </>
+                  )}
+                  {contentType === "poetry" && (
+                    <div>
+                      <Label htmlFor="lyrics">Poem lines</Label>
+                      <Textarea
+                        id="lyrics"
+                        value={lyrics}
+                        onChange={(e) => setLyrics(e.target.value)}
+                        rows={8}
+                        placeholder="One line per row. Leave a blank line between stanzas."
+                      />
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader>
+                  <h3 className="font-semibold">Sections</h3>
+                  <p className="text-xs text-muted-foreground">
+                    Choose where this piece appears on the public site.
+                  </p>
                 </CardHeader>
                 <CardContent>
-                  <div className="space-y-2">
-                    {categoriesData?.categories?.map((category) => (
-                      <label
-                        key={category.id}
-                        className="flex items-center gap-2"
-                      >
-                        <input
-                          type="checkbox"
-                          checked={selectedCategories.includes(category.id)}
-                          onChange={(e) => {
-                            if (e.target.checked) {
-                              setSelectedCategories([
-                                ...selectedCategories,
-                                category.id,
-                              ]);
-                            } else {
-                              setSelectedCategories(
-                                selectedCategories.filter(
-                                  (catId) => catId !== category.id,
-                                ),
-                              );
-                            }
+                  <div className="flex flex-wrap gap-2">
+                    {categoriesData?.categories?.map((category) => {
+                      const selected = selectedCategories.includes(category.id);
+                      return (
+                        <button
+                          key={category.id}
+                          type="button"
+                          onClick={() => {
+                            setSelectedCategories(
+                              selected
+                                ? selectedCategories.filter(
+                                    (catId) => catId !== category.id,
+                                  )
+                                : [...selectedCategories, category.id],
+                            );
                           }}
-                        />
-                        <span>{category.name}</span>
-                      </label>
-                    ))}
+                          className={`rounded-full border px-3 py-1.5 text-sm transition ${
+                            selected
+                              ? "border-primary bg-primary text-primary-foreground"
+                              : "border-border bg-card text-muted-foreground hover:border-primary/40 hover:text-foreground"
+                          }`}
+                        >
+                          {category.name}
+                        </button>
+                      );
+                    })}
                   </div>
                 </CardContent>
               </Card>

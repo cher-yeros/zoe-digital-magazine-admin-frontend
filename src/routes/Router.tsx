@@ -74,7 +74,7 @@ const Router = [
       {
         path: "/admin/articles/new",
         element: (
-          <ProtectedRoute allowedRoles={["contributor", "editor"]}>
+          <ProtectedRoute allowedRoles={["contributor", "editor", "administrator"]}>
             <ArticleEditorPage />
           </ProtectedRoute>
         ),

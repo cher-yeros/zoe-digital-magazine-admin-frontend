@@ -1,6 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { VERIFY_EMAIL } from "@/graphql/magazine-operations";
 import { useMutation } from "@apollo/client/react";
+import { ADMIN_BRAND } from "@/lib/brand";
 import { CheckCircle2, Loader2, XCircle } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -56,8 +57,8 @@ const VerifyEmail = () => {
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="w-full max-w-md rounded-2xl border border-border bg-card p-8 text-center shadow-sm">
-        <div className="mx-auto mb-6 flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-gradient text-lg font-bold text-white shadow-brand">
-          ZM
+        <div className="mx-auto mb-6 flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--spark-gold)] font-heading text-lg font-bold text-[var(--brand-navy)] shadow-brand">
+          {ADMIN_BRAND.mark}
         </div>
         <h1 className="font-heading text-2xl font-semibold tracking-tight">
           Email verification

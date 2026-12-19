@@ -6,10 +6,13 @@ import {
   IconSearch,
   IconTrash,
 } from "@tabler/icons-react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useDispatch } from "react-redux";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
+import { ConfirmDialog } from "../../components/admin/ConfirmDialog";
+import { EmptyState } from "../../components/admin/EmptyState";
+import { PageHeader, FilterChip } from "../../components/admin/PageHeader";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { Card, CardContent } from "../../components/ui/card";
@@ -25,8 +28,15 @@ import {
 import {
   DELETE_ARTICLE,
   GET_ARTICLES,
+  GET_CATEGORIES,
 } from "../../graphql/magazine-operations";
-import type { GetArticlesResult } from "../../types/magazine-graphql";
+import { useDebounce } from "../../hooks/useDebounce";
+import { badgeClassFor, statusBadgeClass } from "../../lib/status-colors";
+import { parseMetadata, parseStringList } from "../../lib/slug";
+import type {
+  GetArticlesResult,
+  GetCategoriesResult,
+} from "../../types/magazine-graphql";
 import type { Article } from "../../redux/slices/magazineSlice";
 import {
   removeArticle,
@@ -36,27 +46,56 @@ import {
 } from "../../redux/slices/magazineSlice";
 import { useAppSelector } from "../../redux/hooks";
 import { getRoleName, selectCurrentUser } from "../../redux/slices/authSlice";
-import { PageHeader } from "../../components/admin/PageHeader";
-import { badgeClassFor, statusBadgeClass } from "../../lib/status-colors";
+
+const STATUS_CHIPS = [
+  { value: "all", label: "All" },
+  { value: "draft", label: "Draft" },
+  { value: "submitted", label: "Submitted" },
+  { value: "in_review", label: "In review" },
+  { value: "approved", label: "Approved" },
+  { value: "published", label: "Published" },
+];
+
+function formatDate(value?: string) {
+  if (!value) return "";
+  return new Date(value).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+}
+
+function authorName(article: Article) {
+  const metadata = parseMetadata(article.metadata);
+  const label =
+    typeof metadata.author_label === "string" ? metadata.author_label.trim() : "";
+  if (article.is_anonymous) return "Anonymous";
+  return label || article.author?.display_name || "Unknown author";
+}
 
 const ArticlesListPage = () => {
   const navigate = useNavigate();
   const dispatch = useDispatch();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { articles, filters } = useAppSelector((state) => state.magazine);
   const user = useAppSelector(selectCurrentUser);
-  const canCreateArticles = ["contributor", "editor"].includes(
+  const canCreateArticles = ["contributor", "editor", "administrator"].includes(
     getRoleName(user).toLowerCase(),
   );
 
   const statusFromUrl = searchParams.get("status");
-  const [searchQuery, setSearchQuery] = useState(filters.searchQuery || "");
+  const queryFromUrl = searchParams.get("q");
+  const [searchQuery, setSearchQuery] = useState(
+    queryFromUrl || filters.searchQuery || "",
+  );
   const [statusFilter, setStatusFilter] = useState(
     statusFromUrl || filters.status || "all",
   );
   const [categoryFilter, setCategoryFilter] = useState(
     filters.category || "all",
   );
+  const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
+  const debouncedSearch = useDebounce(searchQuery, 300);
 
   useEffect(() => {
     if (statusFromUrl) {
@@ -64,13 +103,20 @@ const ArticlesListPage = () => {
     }
   }, [statusFromUrl]);
 
-  // GraphQL Query
-  const { data, loading, refetch } = useQuery<GetArticlesResult>(GET_ARTICLES, {
+  useEffect(() => {
+    if (queryFromUrl !== null) {
+      setSearchQuery(queryFromUrl);
+    }
+  }, [queryFromUrl]);
+
+  const { data: categoriesData } = useQuery<GetCategoriesResult>(GET_CATEGORIES);
+
+  const { data, loading } = useQuery<GetArticlesResult>(GET_ARTICLES, {
     variables: {
       filter: {
         status: statusFilter !== "all" ? statusFilter : undefined,
         category: categoryFilter !== "all" ? categoryFilter : undefined,
-        search: searchQuery || undefined,
+        search: debouncedSearch || undefined,
       },
       pagination: {
         limit: 50,
@@ -79,8 +125,17 @@ const ArticlesListPage = () => {
     fetchPolicy: "cache-and-network",
   });
 
-  // Delete Mutation
-  const [deleteArticleMutation] = useMutation(DELETE_ARTICLE);
+  const [deleteArticleMutation, { loading: deleting }] =
+    useMutation(DELETE_ARTICLE);
+
+  const categoryNames = useMemo(() => {
+    const map = new Map<string, string>();
+    categoriesData?.categories?.forEach((category) => {
+      map.set(category.id, category.name);
+      if (category.slug) map.set(category.slug, category.name);
+    });
+    return map;
+  }, [categoriesData]);
 
   useEffect(() => {
     if (data?.articles?.data) {
@@ -96,40 +151,45 @@ const ArticlesListPage = () => {
   const handleSearch = (value: string) => {
     setSearchQuery(value);
     dispatch(setFilters({ searchQuery: value }));
-    refetch();
+    const next = new URLSearchParams(searchParams);
+    if (value.trim()) next.set("q", value.trim());
+    else next.delete("q");
+    setSearchParams(next, { replace: true });
   };
 
   const handleStatusFilter = (value: string) => {
     setStatusFilter(value);
     dispatch(setFilters({ status: value }));
-    refetch();
+    const next = new URLSearchParams(searchParams);
+    if (value !== "all") next.set("status", value);
+    else next.delete("status");
+    setSearchParams(next, { replace: true });
   };
 
   const handleCategoryFilter = (value: string) => {
     setCategoryFilter(value);
     dispatch(setFilters({ category: value }));
-    refetch();
   };
 
-  const handleDelete = async (id: string) => {
-    if (confirm("Are you sure you want to delete this article?")) {
-      try {
-        await deleteArticleMutation({ variables: { id } });
-        dispatch(removeArticle(id));
-        toast.success("Article deleted successfully");
-      } catch (error) {
-        toast.error("Failed to delete article");
-        console.error("Delete error:", error);
-      }
+  const handleDelete = async () => {
+    if (!pendingDeleteId) return;
+    try {
+      await deleteArticleMutation({ variables: { id: pendingDeleteId } });
+      dispatch(removeArticle(pendingDeleteId));
+      toast.success("Article deleted");
+      setPendingDeleteId(null);
+    } catch (error) {
+      toast.error("Failed to delete article");
+      console.error("Delete error:", error);
     }
   };
 
-  const getStatusBadge = (status: string) => {
-    return (
-      <Badge className={badgeClassFor(statusBadgeClass, status)}>
-        {status.replace("_", " ").toUpperCase()}
-      </Badge>
-    );
+  const sectionLabel = (article: Article) => {
+    const tokens = [...new Set(parseStringList(article.current_revision?.categories))];
+    const names = tokens
+      .map((token) => categoryNames.get(token))
+      .filter((name): name is string => Boolean(name));
+    return names.join(" · ");
   };
 
   if (loading && articles.length === 0) {
@@ -140,7 +200,7 @@ const ArticlesListPage = () => {
     <div className="space-y-6">
       <PageHeader
         title="Articles"
-        subtitle="Manage your magazine articles"
+        subtitle="Write, review, and publish magazine pieces"
         actions={
           canCreateArticles ? (
             <Button onClick={() => navigate("/admin/articles/new")}>
@@ -151,132 +211,122 @@ const ArticlesListPage = () => {
         }
       />
 
-      {/* Filters */}
       <Card>
-        <CardContent className="pt-6">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <CardContent className="space-y-4 pt-6">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-[1.4fr_1fr]">
             <div className="relative">
-              <IconSearch className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <IconSearch className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
-                type="text"
-                placeholder="Search articles..."
+                type="search"
+                placeholder="Search by title or excerpt..."
                 value={searchQuery}
                 onChange={(e) => handleSearch(e.target.value)}
                 className="pl-10"
               />
             </div>
-
-            <Select value={statusFilter} onValueChange={handleStatusFilter}>
-              <SelectTrigger>
-                <SelectValue placeholder="Filter by status" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Statuses</SelectItem>
-                <SelectItem value="draft">Draft</SelectItem>
-                <SelectItem value="submitted">Submitted</SelectItem>
-                <SelectItem value="in_review">In Review</SelectItem>
-                <SelectItem value="approved">Approved</SelectItem>
-                <SelectItem value="scheduled">Scheduled</SelectItem>
-                <SelectItem value="published">Published</SelectItem>
-              </SelectContent>
-            </Select>
-
             <Select value={categoryFilter} onValueChange={handleCategoryFilter}>
               <SelectTrigger>
-                <SelectValue placeholder="Filter by category" />
+                <SelectValue placeholder="Filter by section" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All Categories</SelectItem>
-                <SelectItem value="faith">Faith</SelectItem>
-                <SelectItem value="youth">Youth Life</SelectItem>
-                <SelectItem value="leadership">Leadership</SelectItem>
-                <SelectItem value="testimonies">Testimonies</SelectItem>
+                <SelectItem value="all">All Sections</SelectItem>
+                {categoriesData?.categories?.map((category) => (
+                  <SelectItem key={category.id} value={category.id}>
+                    {category.name}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {STATUS_CHIPS.map((chip) => (
+              <FilterChip
+                key={chip.value}
+                active={statusFilter === chip.value}
+                onClick={() => handleStatusFilter(chip.value)}
+              >
+                {chip.label}
+              </FilterChip>
+            ))}
           </div>
         </CardContent>
       </Card>
 
-      {/* Articles List */}
-      <div className="grid gap-4">
-        {articles.length === 0 ? (
-          <Card>
-            <CardContent className="py-12 text-center">
-              <p className="text-muted-foreground">
-                No articles found. Create your first article!
-              </p>
-            </CardContent>
-          </Card>
-        ) : (
-          articles.map((article) => (
-            <Card
-              key={article.id}
-              className="hover:shadow-lg transition-shadow"
-            >
-              <CardContent className="p-6">
-                <div className="flex items-start justify-between">
-                  <div className="flex-1">
-                    <div className="flex items-center gap-3 mb-2">
-                      <h3 className="text-xl font-semibold">
+      {loading ? (
+        <p className="text-sm text-muted-foreground">Updating articles…</p>
+      ) : null}
+
+      {articles.length === 0 ? (
+        <EmptyState
+          title="No articles match this view"
+          description="Try another search or section, or create a new magazine piece."
+          action={
+            canCreateArticles ? (
+              <Button onClick={() => navigate("/admin/articles/new")}>
+                <IconPlus className="mr-2 h-4 w-4" />
+                New Article
+              </Button>
+            ) : undefined
+          }
+        />
+      ) : (
+        <div className="overflow-hidden rounded-xl border border-border bg-card shadow-brand">
+          <div className="hidden grid-cols-[minmax(0,1.8fr)_140px_120px_140px_168px] gap-4 border-b border-border bg-muted/40 px-5 py-3 text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground lg:grid">
+            <span>Article</span>
+            <span>Section</span>
+            <span>Status</span>
+            <span>Updated</span>
+            <span className="text-right">Actions</span>
+          </div>
+          <div className="divide-y divide-border">
+            {articles.map((article) => {
+              const status = article.current_revision?.status || "draft";
+              return (
+                <div
+                  key={article.id}
+                  className="grid gap-3 px-5 py-4 transition hover:bg-muted/30 lg:grid-cols-[minmax(0,1.8fr)_140px_120px_140px_168px] lg:items-center lg:gap-4"
+                >
+                  <button
+                    type="button"
+                    className="min-w-0 text-left"
+                    onClick={() =>
+                      navigate(`/admin/articles/${article.id}/edit`)
+                    }
+                  >
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="font-heading text-base font-semibold text-[var(--heading-color)]">
                         {article.current_revision?.title || "Untitled"}
                       </h3>
-                      {getStatusBadge(
-                        article.current_revision?.status || "draft",
-                      )}
-                      {article.featured && (
-                        <Badge variant="outline" className="bg-yellow-100">
+                      {article.featured ? (
+                        <Badge className="bg-[var(--spark-gold)] text-[var(--brand-navy)]">
                           Featured
                         </Badge>
-                      )}
-                      {article.is_anonymous && (
-                        <Badge variant="outline">Anonymous</Badge>
-                      )}
-                      {article.comments_enabled === false && (
-                        <Badge variant="outline">Comments off</Badge>
-                      )}
+                      ) : null}
                     </div>
-
-                    <p className="text-muted-foreground mb-3 line-clamp-2">
-                      {article.current_revision?.excerpt ||
-                        "No excerpt available"}
+                    <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">
+                      {article.current_revision?.excerpt || "No excerpt yet"}
                     </p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {authorName(article)}
+                      {article.issue?.title ? ` · ${article.issue.title}` : ""}
+                    </p>
+                  </button>
 
-                    <div className="flex items-center gap-4 text-sm text-muted-foreground">
-                      <span>
-                        By{" "}
-                        {article.is_anonymous
-                          ? "Anonymous"
-                          : article.author?.display_name}
-                        {article.is_anonymous && article.author?.display_name
-                          ? ` (${article.author.display_name})`
-                          : ""}
-                      </span>
-                      <span>•</span>
-                      <span>
-                        Created{" "}
-                        {new Date(article.created_at).toLocaleDateString()}
-                      </span>
-                      {article.current_revision?.published_at && (
-                        <>
-                          <span>•</span>
-                          <span>
-                            Published{" "}
-                            {new Date(
-                              article.current_revision.published_at,
-                            ).toLocaleDateString()}
-                          </span>
-                        </>
-                      )}
-                      {article.issue && (
-                        <>
-                          <span>•</span>
-                          <span>Issue: {article.issue.title}</span>
-                        </>
-                      )}
-                    </div>
+                  <p className="text-sm text-muted-foreground">
+                    {sectionLabel(article) || "Unassigned"}
+                  </p>
+
+                  <div>
+                    <Badge className={badgeClassFor(statusBadgeClass, status)}>
+                      {status.replace("_", " ")}
+                    </Badge>
                   </div>
 
-                  <div className="flex gap-2">
+                  <p className="text-sm text-muted-foreground">
+                    {formatDate(article.updated_at)}
+                  </p>
+
+                  <div className="flex flex-wrap justify-start gap-2 lg:justify-end">
                     <Button
                       size="sm"
                       variant="outline"
@@ -285,6 +335,7 @@ const ArticlesListPage = () => {
                       }
                     >
                       <IconEye className="h-4 w-4" />
+                      Preview
                     </Button>
                     <Button
                       size="sm"
@@ -294,21 +345,36 @@ const ArticlesListPage = () => {
                       }
                     >
                       <IconEdit className="h-4 w-4" />
+                      Edit
                     </Button>
                     <Button
                       size="sm"
                       variant="outline"
-                      onClick={() => handleDelete(article.id)}
+                      aria-label={`Delete ${article.current_revision?.title || "article"}`}
+                      onClick={() => setPendingDeleteId(article.id)}
                     >
-                      <IconTrash className="h-4 w-4 text-red-500" />
+                      <IconTrash className="h-4 w-4 text-destructive" />
                     </Button>
                   </div>
                 </div>
-              </CardContent>
-            </Card>
-          ))
-        )}
-      </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      <ConfirmDialog
+        open={Boolean(pendingDeleteId)}
+        title="Delete this article?"
+        description="This removes the article from the admin workspace. Published pieces will no longer appear on the public site."
+        confirmLabel="Delete article"
+        destructive
+        loading={deleting}
+        onOpenChange={(open) => {
+          if (!open) setPendingDeleteId(null);
+        }}
+        onConfirm={handleDelete}
+      />
     </div>
   );
 };

@@ -67,6 +67,9 @@ export interface Category {
   name: string;
   slug: string;
   description?: string;
+  sort_order?: number;
+  cover_image_url?: string | null;
+  layout?: string | null;
   status: "pending" | "approved" | "rejected";
   created_by?: string;
   reviewed_by?: string;

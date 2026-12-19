@@ -26,6 +26,7 @@ export interface GetArticleResult {
     featured?: boolean;
     is_anonymous?: boolean;
     comments_enabled?: boolean;
+    metadata?: Record<string, unknown> | string | null;
     issue?: { id: string } | null;
     current_revision?: {
       id?: string;
@@ -55,6 +56,9 @@ export interface GetCategoriesResult {
     name: string;
     slug?: string;
     description?: string;
+    sort_order?: number;
+    cover_image_url?: string | null;
+    layout?: string | null;
     status?: string;
     created_by?: string;
     creator?: { id: string; display_name: string; email?: string };
@@ -88,12 +92,13 @@ export interface GetUsersResult {
 }
 
 export interface CreateRevisionResult {
-  createRevision?: unknown;
+  createRevision?: { id?: string };
 }
 
 export interface CreateArticleResult {
   createArticle?: {
     article?: { id: string };
+    revision?: { id?: string };
   };
 }
 

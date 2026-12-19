@@ -8,6 +8,8 @@ import {
 import { useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { toast } from "sonner";
+import { ConfirmDialog } from "../../components/admin/ConfirmDialog";
+import { EmptyState } from "../../components/admin/EmptyState";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { Card, CardContent } from "../../components/ui/card";
@@ -39,6 +41,8 @@ const CommentsPage = () => {
 
   const [searchQuery, setSearchQuery] = useState("");
   const [activeTab, setActiveTab] = useState("pending");
+  const [commentToDelete, setCommentToDelete] = useState<Comment | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   // GraphQL Query
   const { data, loading, refetch } = useQuery<GetCommentsResult>(GET_COMMENTS, {
@@ -111,18 +115,17 @@ const CommentsPage = () => {
   const handleApprove = (id: string) => handleModerate(id, "approve");
 
   const handleHide = (id: string) => {
-    const reason = prompt("Enter reason for hiding:");
-    if (reason) {
-      handleModerate(id, "hide", reason);
-    }
+    handleModerate(id, "hide", "Hidden by moderator");
   };
 
-  const handleDelete = (id: string) => {
-    if (confirm("Are you sure you want to delete this comment permanently?")) {
-      const reason = prompt("Enter reason for deletion:");
-      if (reason) {
-        handleModerate(id, "delete", reason);
-      }
+  const handleDelete = async () => {
+    if (!commentToDelete) return;
+    setDeleting(true);
+    try {
+      await handleModerate(commentToDelete.id, "delete", "Deleted by moderator");
+      setCommentToDelete(null);
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -170,11 +173,10 @@ const CommentsPage = () => {
 
         <TabsContent value={activeTab} className="space-y-4 mt-6">
           {filteredComments.length === 0 ? (
-            <Card>
-              <CardContent className="py-12 text-center">
-                <p className="text-muted-foreground">No comments found</p>
-              </CardContent>
-            </Card>
+            <EmptyState
+              title="No comments in this view"
+              description="Reader comments will appear here for approval, hiding, or deletion."
+            />
           ) : (
             filteredComments.map((comment) => (
               <Card
@@ -237,7 +239,8 @@ const CommentsPage = () => {
                             className="text-green-600 hover:text-green-700"
                             onClick={() => handleApprove(comment.id)}
                           >
-                            <IconCheck className="h-4 w-4" />
+                            <IconCheck className="mr-1 h-4 w-4" />
+                            Approve
                           </Button>
                           <Button
                             size="sm"
@@ -245,7 +248,8 @@ const CommentsPage = () => {
                             className="text-yellow-600 hover:text-yellow-700"
                             onClick={() => handleHide(comment.id)}
                           >
-                            <IconAlertCircle className="h-4 w-4" />
+                            <IconAlertCircle className="mr-1 h-4 w-4" />
+                            Hide
                           </Button>
                         </>
                       )}
@@ -253,9 +257,10 @@ const CommentsPage = () => {
                         size="sm"
                         variant="outline"
                         className="text-red-600 hover:text-red-700"
-                        onClick={() => handleDelete(comment.id)}
+                        onClick={() => setCommentToDelete(comment)}
                       >
-                        <IconTrash className="h-4 w-4" />
+                        <IconTrash className="mr-1 h-4 w-4" />
+                        Delete
                       </Button>
                     </div>
                   </div>
@@ -265,6 +270,19 @@ const CommentsPage = () => {
           )}
         </TabsContent>
       </Tabs>
+
+      <ConfirmDialog
+        open={Boolean(commentToDelete)}
+        title="Delete this comment?"
+        description="This permanently removes the comment from the article."
+        confirmLabel="Delete comment"
+        destructive
+        loading={deleting}
+        onOpenChange={(open) => {
+          if (!open) setCommentToDelete(null);
+        }}
+        onConfirm={handleDelete}
+      />
     </div>
   );
 };

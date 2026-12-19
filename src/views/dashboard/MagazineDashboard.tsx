@@ -42,6 +42,8 @@ import {
 import type { RootState } from "../../redux/store";
 import PageSkeleton from "../../components/ui/page-skeleton";
 import { badgeClassFor, statusBadgeClass } from "../../lib/status-colors";
+import { ADMIN_BRAND } from "../../lib/brand";
+import { parseMetadata } from "../../lib/slug";
 
 const PENDING_STATUSES = new Set(["submitted", "in_review", "pending"]);
 
@@ -122,9 +124,21 @@ const MagazineDashboard = () => {
       skip: !isContributor,
     });
 
+  const { data: recentArticlesData } = useQuery<GetArticlesResult>(GET_ARTICLES, {
+    variables: { pagination: { limit: 8 } },
+    fetchPolicy: "cache-and-network",
+    skip: isContributor,
+  });
+
   const myArticles = useMemo(
     () => (myArticlesData?.articles?.data as Article[] | undefined) || [],
     [myArticlesData],
+  );
+
+  const recentArticles = useMemo(
+    () =>
+      (recentArticlesData?.articles?.data as Article[] | undefined) || [],
+    [recentArticlesData],
   );
 
   const draftArticles = useMemo(
@@ -212,6 +226,7 @@ const MagazineDashboard = () => {
       icon: IconArticle,
       color: "text-primary",
       bgColor: "bg-accent",
+      onClick: () => navigate("/admin/articles"),
     },
     {
       title: "Published",
@@ -219,6 +234,7 @@ const MagazineDashboard = () => {
       icon: IconCalendar,
       color: "text-[var(--brand-navy)]",
       bgColor: "bg-accent",
+      onClick: () => navigate("/admin/articles?status=published"),
     },
     {
       title: "Total Views",
@@ -240,6 +256,7 @@ const MagazineDashboard = () => {
       icon: IconMessage,
       color: "text-amber-600",
       bgColor: "bg-amber-100 dark:bg-amber-950/40",
+      onClick: () => navigate("/admin/comments"),
     },
     {
       title: "Subscribers",
@@ -247,6 +264,7 @@ const MagazineDashboard = () => {
       icon: IconMail,
       color: "text-[var(--brand-navy-light)]",
       bgColor: "bg-accent",
+      onClick: () => navigate("/admin/subscriptions"),
     },
   ];
 
@@ -316,7 +334,7 @@ const MagazineDashboard = () => {
     <div className="space-y-6">
       <div className="overflow-hidden rounded-2xl bg-brand-gradient p-6 text-white shadow-brand-lg sm:p-8">
         <p className="text-xs font-semibold uppercase tracking-[0.14em] text-white/70">
-          Zoe Magazine
+          {ADMIN_BRAND.name}
         </p>
         <h1 className="font-heading mt-2 text-2xl font-bold tracking-tight text-white sm:text-3xl">
           Welcome back, {user?.display_name || "User"}
@@ -324,8 +342,25 @@ const MagazineDashboard = () => {
         <p className="mt-2 max-w-xl text-sm text-white/80">
           {isContributor
             ? "Track your drafts and pending submissions, then keep writing."
-            : "Here's your magazine overview — articles, engagement, and publishing at a glance."}
+            : "Publish መልሕቅ pieces, review submissions, and keep the public magazine current."}
         </p>
+        {!isContributor ? (
+          <div className="mt-5 flex flex-wrap gap-2">
+            <Button
+              className="bg-[var(--spark-gold)] text-[var(--brand-navy)] hover:bg-[var(--spark-gold-light)]"
+              onClick={() => navigate("/admin/articles/new")}
+            >
+              New article
+            </Button>
+            <Button
+              variant="outline"
+              className="border-white/30 bg-white/10 text-white hover:bg-white/20 hover:text-white"
+              onClick={() => window.open(ADMIN_BRAND.publicSiteUrl, "_blank")}
+            >
+              Open public site
+            </Button>
+          </div>
+        ) : null}
       </div>
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
@@ -335,6 +370,7 @@ const MagazineDashboard = () => {
             className={`transition-transform hover:-translate-y-0.5 ${
               stat.onClick ? "cursor-pointer" : ""
             }`}
+            role={stat.onClick ? "button" : undefined}
             onClick={stat.onClick}
           >
             <CardContent className="pt-6">
@@ -443,7 +479,7 @@ const MagazineDashboard = () => {
                     onClick={() => navigate("/admin/categories")}
                   >
                     <IconCalendar className="mr-2 h-4 w-4" />
-                    Manage Categories
+                    Manage Sections
                   </Button>
                 </div>
               </CardContent>
@@ -451,6 +487,65 @@ const MagazineDashboard = () => {
           </>
         ) : (
           <>
+            <Card>
+              <CardHeader>
+                <div className="flex items-center justify-between">
+                  <h2 className="text-xl font-semibold">Recent articles</h2>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => navigate("/admin/articles")}
+                  >
+                    View all
+                  </Button>
+                </div>
+              </CardHeader>
+              <CardContent>
+                {recentArticles.length === 0 ? (
+                  <p className="py-8 text-center text-muted-foreground">
+                    No articles yet
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    {recentArticles.slice(0, 6).map((article) => {
+                      const metadata = parseMetadata(article.metadata);
+                      const authorLabel =
+                        typeof metadata.author_label === "string"
+                          ? metadata.author_label
+                          : article.author?.display_name;
+                      return (
+                        <button
+                          key={article.id}
+                          type="button"
+                          className="flex w-full items-start justify-between gap-4 rounded-lg p-3 text-left hover:bg-muted/50"
+                          onClick={() =>
+                            navigate(`/admin/articles/${article.id}/edit`)
+                          }
+                        >
+                          <div className="min-w-0 flex-1">
+                            <h3 className="line-clamp-1 font-semibold">
+                              {article.current_revision?.title || "Untitled"}
+                            </h3>
+                            <p className="mt-0.5 line-clamp-1 text-sm text-muted-foreground">
+                              {authorLabel || "Unknown author"}
+                            </p>
+                          </div>
+                          <Badge
+                            className={badgeClassFor(
+                              statusBadgeClass,
+                              article.current_revision?.status || "draft",
+                            )}
+                          >
+                            {formatStatus(article.current_revision?.status)}
+                          </Badge>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
             <Card>
               <CardHeader>
                 <div className="flex items-center justify-between">
@@ -513,9 +608,9 @@ const MagazineDashboard = () => {
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={() => navigate("/admin/analytics")}
+                    onClick={() => navigate("/admin/articles?status=published")}
                   >
-                    View Analytics
+                    View published
                   </Button>
                 </div>
               </CardHeader>
@@ -629,7 +724,7 @@ const MagazineDashboard = () => {
               </CardHeader>
               <CardContent>
                 <div className="space-y-2">
-                  {roleName === "editor" && (
+                  {["editor", "administrator"].includes(roleName || "") && (
                     <Button
                       variant="outline"
                       className="w-full justify-start"
@@ -639,6 +734,14 @@ const MagazineDashboard = () => {
                       Create New Article
                     </Button>
                   )}
+                  <Button
+                    variant="outline"
+                    className="w-full justify-start"
+                    onClick={() => navigate("/admin/issues")}
+                  >
+                    <IconCalendar className="mr-2 h-4 w-4" />
+                    Manage Issues
+                  </Button>
                   <Button
                     variant="outline"
                     className="w-full justify-start"
@@ -663,7 +766,7 @@ const MagazineDashboard = () => {
                     onClick={() => navigate("/admin/categories")}
                   >
                     <IconCalendar className="mr-2 h-4 w-4" />
-                    Manage Categories
+                    Manage Sections
                   </Button>
                 </div>
               </CardContent>

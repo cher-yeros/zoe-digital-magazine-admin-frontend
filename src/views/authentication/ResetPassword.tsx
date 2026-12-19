@@ -4,6 +4,7 @@ import { Label } from "@/components/ui/label";
 import ThemeToggle from "@/components/ui/theme-toggle";
 import { RESET_PASSWORD } from "@/graphql/magazine-operations";
 import { useMutation } from "@apollo/client/react";
+import { ADMIN_BRAND } from "@/lib/brand";
 import { CheckCircle2, Eye, EyeOff, Lock, XCircle } from "lucide-react";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -85,8 +86,8 @@ const ResetPassword = () => {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background px-4">
         <div className="w-full max-w-md rounded-2xl border border-border bg-card p-8 text-center shadow-sm">
-          <div className="mx-auto mb-6 flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-gradient text-lg font-bold text-white shadow-brand">
-            ZM
+          <div className="mx-auto mb-6 flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--spark-gold)] font-heading text-lg font-bold text-[var(--brand-navy)] shadow-brand">
+            {ADMIN_BRAND.mark}
           </div>
           <XCircle className="mx-auto h-10 w-10 text-destructive" />
           <h1 className="mt-4 font-heading text-2xl font-semibold tracking-tight">
@@ -108,8 +109,8 @@ const ResetPassword = () => {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background px-4">
         <div className="w-full max-w-md rounded-2xl border border-border bg-card p-8 text-center shadow-sm">
-          <div className="mx-auto mb-6 flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-gradient text-lg font-bold text-white shadow-brand">
-            ZM
+          <div className="mx-auto mb-6 flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--spark-gold)] font-heading text-lg font-bold text-[var(--brand-navy)] shadow-brand">
+            {ADMIN_BRAND.mark}
           </div>
           <CheckCircle2 className="mx-auto h-10 w-10 text-green-600" />
           <h1 className="mt-4 font-heading text-2xl font-semibold tracking-tight">
@@ -136,15 +137,15 @@ const ResetPassword = () => {
 
         <div className="relative z-10">
           <div className="flex items-center gap-3">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-gradient text-base font-bold shadow-brand">
-              ZM
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--spark-gold)] font-heading text-lg font-bold text-[var(--brand-navy)] shadow-brand">
+              {ADMIN_BRAND.mark}
             </div>
             <div>
               <div className="font-heading text-xl font-semibold tracking-tight">
-                Zoe Magazine
+                {ADMIN_BRAND.name}
               </div>
               <div className="text-xs uppercase tracking-[0.14em] text-white/55">
-                Admin Portal
+                {ADMIN_BRAND.subtitle}
               </div>
             </div>
           </div>
@@ -161,7 +162,7 @@ const ResetPassword = () => {
         </div>
 
         <p className="relative z-10 text-xs text-white/40">
-          © {new Date().getFullYear()} Zoe Digital Magazine
+          © {new Date().getFullYear()} መልሕቅ · ጎተራ ሙሉ ወንጌል ወጣቶች
         </p>
       </aside>
 
@@ -172,14 +173,16 @@ const ResetPassword = () => {
 
         <div className="mx-auto w-full max-w-md">
           <div className="mb-8 flex items-center gap-3 lg:hidden">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-gradient text-sm font-bold text-white">
-              ZM
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[var(--spark-gold)] font-heading text-base font-bold text-[var(--brand-navy)]">
+              {ADMIN_BRAND.mark}
             </div>
             <div>
               <div className="font-heading text-lg font-semibold text-foreground">
-                Zoe Magazine
+                {ADMIN_BRAND.name}
               </div>
-              <div className="text-xs text-muted-foreground">Admin Portal</div>
+              <div className="text-xs text-muted-foreground">
+                {ADMIN_BRAND.subtitle}
+              </div>
             </div>
           </div>
 

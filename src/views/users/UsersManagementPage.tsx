@@ -12,6 +12,7 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { toast } from "sonner";
+import { ConfirmDialog } from "../../components/admin/ConfirmDialog";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { Card, CardContent } from "../../components/ui/card";
@@ -82,6 +83,8 @@ const UsersManagementPage = () => {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [isInviteDialogOpen, setIsInviteDialogOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<any>(null);
+  const [userToDelete, setUserToDelete] = useState<MagazineUser | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   // Form state
   const [email, setEmail] = useState("");
@@ -246,17 +249,20 @@ const UsersManagementPage = () => {
     }
   };
 
-  const handleDelete = async (id: string) => {
-    if (confirm("Are you sure you want to delete this user?")) {
-      try {
-        await deleteUserMutation({ variables: { id } });
-        dispatch(removeUser(id));
-        toast.success("User deleted successfully");
-        refetch();
-      } catch (error) {
-        toast.error(getErrorMessage(error, "Failed to delete user"));
-        console.error("Delete error:", error);
-      }
+  const handleDelete = async () => {
+    if (!userToDelete) return;
+    setDeleting(true);
+    try {
+      await deleteUserMutation({ variables: { id: userToDelete.id } });
+      dispatch(removeUser(userToDelete.id));
+      toast.success("User deleted successfully");
+      setUserToDelete(null);
+      refetch();
+    } catch (error) {
+      toast.error(getErrorMessage(error, "Failed to delete user"));
+      console.error("Delete error:", error);
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -482,14 +488,16 @@ const UsersManagementPage = () => {
                             variant="outline"
                             onClick={() => openDialog(user)}
                           >
-                            <IconEdit className="h-4 w-4" />
+                            <IconEdit className="mr-1.5 h-4 w-4" />
+                            Edit
                           </Button>
                           <Button
                             size="sm"
                             variant="outline"
-                            onClick={() => handleDelete(user.id)}
+                            onClick={() => setUserToDelete(user)}
                           >
-                            <IconTrash className="h-4 w-4 text-red-500" />
+                            <IconTrash className="mr-1.5 h-4 w-4 text-red-500" />
+                            Delete
                           </Button>
                         </div>
                       </td>
@@ -695,6 +703,19 @@ const UsersManagementPage = () => {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <ConfirmDialog
+        open={Boolean(userToDelete)}
+        title="Delete this user?"
+        description={`${userToDelete?.display_name || "This user"} will lose access to the admin workspace.`}
+        confirmLabel="Delete user"
+        destructive
+        loading={deleting}
+        onOpenChange={(open) => {
+          if (!open) setUserToDelete(null);
+        }}
+        onConfirm={handleDelete}
+      />
     </div>
   );
 };

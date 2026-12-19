@@ -1,3 +1,4 @@
+import { ConfirmDialog } from "@/components/admin/ConfirmDialog";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
@@ -6,27 +7,44 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { useLogout } from "@/hooks/useGraphQL";
-import { clearCredentials } from "@/redux/slices/authSlice";
+import { ADMIN_BRAND, resolveMediaUrl } from "@/lib/brand";
+import { getRoleName } from "@/redux/slices/authSlice";
 import { useAuth } from "@/redux/useAuth";
-import { ChevronDown, LogOut, User } from "lucide-react";
+import { ChevronDown, ExternalLink, LogOut, User } from "lucide-react";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useAppDispatch } from "@/redux/hooks";
+
+function getInitials(name?: string | null, email?: string | null) {
+  const value = name?.trim() || email?.trim();
+  if (!value) return "U";
+  const parts = value.split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) {
+    return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+  }
+  return value.slice(0, 2).toUpperCase();
+}
 
 const UserProfileDropdown = () => {
   const [isOpen, setIsOpen] = useState(false);
+  const [logoutOpen, setLogoutOpen] = useState(false);
   const { logout, loading } = useLogout();
   const { isAuthenticated, user } = useAuth();
   const navigate = useNavigate();
-  const dispatch = useAppDispatch();
+
   if (!isAuthenticated || !user) {
     return null;
   }
 
+  const displayName =
+    user.display_name || user.member?.full_name || user.email || "User";
+  const roleLabel = getRoleName(user) || "User";
+  const avatarUrl = resolveMediaUrl(user.avatar_url);
+  const initials = getInitials(displayName, user.email);
+
   const handleLogout = async () => {
     try {
       await logout();
-      dispatch(clearCredentials());
+      setLogoutOpen(false);
       setIsOpen(false);
       navigate("/auth/login");
     } catch (error) {
@@ -34,138 +52,122 @@ const UserProfileDropdown = () => {
     }
   };
 
-  const handleProfileClick = () => {
-    setIsOpen(false);
-    navigate("/admin/profile");
-  };
-
-  const getUserInitials = () => {
-    const name = user?.display_name || user?.member?.full_name;
-    if (name) {
-      const parts = name.trim().split(" ");
-      if (parts.length >= 2) {
-        return `${parts[0].charAt(0)}${parts[parts.length - 1].charAt(
-          0,
-        )}`.toUpperCase();
-      }
-      return parts[0].charAt(0).toUpperCase();
-    }
-    if (user?.email) {
-      return user.email.charAt(0).toUpperCase();
-    }
-    if (user?.phone) {
-      return user.phone.slice(-2).toUpperCase();
-    }
-    return "U";
-  };
-
-  const getDisplayName = () => {
-    if (user?.display_name) {
-      return user.display_name;
-    }
-    if (user?.member?.full_name) {
-      return user.member.full_name;
-    }
-    if (user?.email) {
-      return user.email;
-    }
-    if (user?.phone) {
-      return user.phone;
-    }
-    return "User";
-  };
-
-  const getRoleLabel = (): string => {
-    if (user?.member?.role?.name) return user.member.role.name;
-    const r = user?.role;
-    return (
-      (typeof r === "string" ? r : (r as { name?: string })?.name) ?? "User"
-    );
-  };
-
   return (
-    <Popover open={isOpen} onOpenChange={setIsOpen}>
-      <PopoverTrigger asChild>
-        <Button
-          variant="ghost"
-          className="flex items-center space-x-2 hover:bg-gray-100 dark:hover:bg-gray-800"
-        >
-          <Avatar className="h-8 w-8">
-            {user.avatar_url ? (
-              <AvatarImage src={user.avatar_url} alt={getDisplayName()} />
-            ) : null}
-            <AvatarFallback className="bg-gradient-to-r from-blue-600 to-indigo-600 text-white text-sm font-medium">
-              {getUserInitials()}
-            </AvatarFallback>
-          </Avatar>
-          <div className="hidden md:block text-left">
-            <div className="text-sm font-medium text-gray-900 dark:text-gray-100">
-              {getDisplayName()}
+    <>
+      <Popover open={isOpen} onOpenChange={setIsOpen}>
+        <PopoverTrigger asChild>
+          <Button
+            variant="ghost"
+            className="h-11 gap-2 rounded-full px-1.5 hover:bg-muted md:rounded-xl md:px-2"
+            aria-label="Open account menu"
+          >
+            <Avatar className="h-8 w-8 ring-2 ring-primary/15">
+              {avatarUrl ? (
+                <AvatarImage src={avatarUrl} alt={displayName} />
+              ) : null}
+              <AvatarFallback className="bg-[var(--brand-navy)] text-xs font-semibold text-white">
+                {initials}
+              </AvatarFallback>
+            </Avatar>
+            <div className="hidden min-w-0 text-left md:block">
+              <div className="max-w-[9.5rem] truncate text-sm font-medium text-foreground">
+                {displayName}
+              </div>
+              <div className="text-xs capitalize text-muted-foreground">
+                {roleLabel}
+              </div>
             </div>
-            <div className="text-xs text-gray-500 dark:text-gray-400">
-              {getRoleLabel()}
-            </div>
-          </div>
-          <ChevronDown className="h-4 w-4 text-gray-500 hidden md:block" />
-        </Button>
-      </PopoverTrigger>
+            <ChevronDown className="hidden h-4 w-4 text-muted-foreground md:block" />
+          </Button>
+        </PopoverTrigger>
 
-      <PopoverContent
-        className="w-64 p-2"
-        align="end"
-        side="bottom"
-        sideOffset={8}
-      >
-        <div className="space-y-1">
-          <div className="px-3 py-2 border-b border-gray-200 dark:border-gray-700">
-            <div className="flex items-center space-x-3">
-              <Avatar className="h-10 w-10">
-                {user.avatar_url ? (
-                  <AvatarImage src={user.avatar_url} alt={getDisplayName()} />
+        <PopoverContent
+          className="w-72 overflow-hidden p-0"
+          align="end"
+          side="bottom"
+          sideOffset={10}
+        >
+          <div className="bg-[linear-gradient(135deg,var(--brand-navy),#1a3a5c)] px-4 py-4 text-white">
+            <div className="flex items-center gap-3">
+              <Avatar className="h-11 w-11 ring-2 ring-white/20">
+                {avatarUrl ? (
+                  <AvatarImage src={avatarUrl} alt={displayName} />
                 ) : null}
-                <AvatarFallback className="bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-medium">
-                  {getUserInitials()}
+                <AvatarFallback className="bg-white/15 font-semibold text-white">
+                  {initials}
                 </AvatarFallback>
               </Avatar>
-              <div>
-                <div className="text-sm font-medium text-gray-900 dark:text-gray-100">
-                  {getDisplayName()}
+              <div className="min-w-0">
+                <div className="truncate text-sm font-semibold">{displayName}</div>
+                <div className="truncate text-xs text-white/70">
+                  {user.email || user.phone}
                 </div>
-                <div className="text-xs text-gray-500 dark:text-gray-400">
-                  {user?.email || user?.phone}
-                </div>
-                <div className="text-xs text-gray-500 dark:text-gray-400">
-                  {getRoleLabel()}
+                <div className="mt-1 text-[0.7rem] font-semibold uppercase tracking-[0.12em] text-[var(--spark-gold)]">
+                  {roleLabel}
                 </div>
               </div>
             </div>
           </div>
 
-          <div className="py-1">
+          <div className="p-2">
             <Button
               variant="ghost"
-              className="w-full justify-start text-left px-3 py-2 h-auto font-normal"
-              onClick={handleProfileClick}
+              className="h-11 w-full justify-start px-3 font-medium"
+              onClick={() => {
+                setIsOpen(false);
+                navigate("/admin/profile");
+              }}
             >
-              <User className="h-4 w-4 mr-3" />
-              <span>Author Profile</span>
+              <User className="mr-3 h-4 w-4" />
+              View profile
+            </Button>
+            <Button
+              variant="ghost"
+              className="h-11 w-full justify-start px-3 font-medium"
+              asChild
+            >
+              <a
+                href={ADMIN_BRAND.publicSiteUrl}
+                target="_blank"
+                rel="noreferrer"
+                onClick={() => setIsOpen(false)}
+              >
+                <ExternalLink className="mr-3 h-4 w-4" />
+                Open public site
+              </a>
             </Button>
           </div>
 
-          <div className="border-t border-gray-200 dark:border-gray-700 pt-1">
+          <div className="border-t border-border p-2">
             <Button
               variant="ghost"
-              className="w-full justify-start text-left px-3 py-2 h-auto font-normal text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-900/20"
-              onClick={handleLogout}
-              disabled={loading}
+              className="h-11 w-full justify-start px-3 font-medium text-destructive hover:bg-destructive/10 hover:text-destructive"
+              onClick={() => {
+                setIsOpen(false);
+                setLogoutOpen(true);
+              }}
             >
-              <LogOut className="h-4 w-4 mr-3" />
-              <span>{loading ? "Logging out..." : "Logout"}</span>
+              <LogOut className="mr-3 h-4 w-4" />
+              Sign out
             </Button>
           </div>
-        </div>
-      </PopoverContent>
-    </Popover>
+        </PopoverContent>
+      </Popover>
+
+      <ConfirmDialog
+        open={logoutOpen}
+        title="Sign out of Melhik Admin?"
+        description="You will need to sign in again to manage articles, comments, and publishing."
+        confirmLabel="Sign out"
+        cancelLabel="Stay signed in"
+        destructive
+        loading={loading}
+        onOpenChange={setLogoutOpen}
+        onConfirm={() => {
+          void handleLogout();
+        }}
+      />
+    </>
   );
 };
 

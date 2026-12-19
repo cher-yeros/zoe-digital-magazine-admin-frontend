@@ -47,7 +47,7 @@ const FullLayout = () => {
 
         <div className="flex h-full flex-col lg:pl-[var(--sidebar-width)]">
           <Header />
-          <main className="min-h-0 flex-1 overflow-y-auto px-4 pb-8 pt-2 md:px-6 lg:px-8">
+          <main className="min-h-0 flex-1 overflow-y-auto px-4 pb-10 pt-3 md:px-6 lg:px-8">
             <Outlet />
           </main>
         </div>

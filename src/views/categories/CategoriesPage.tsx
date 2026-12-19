@@ -10,6 +10,8 @@ import {
 import { useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { toast } from "sonner";
+import { ConfirmDialog } from "../../components/admin/ConfirmDialog";
+import { EmptyState } from "../../components/admin/EmptyState";
 import { PageHeader } from "../../components/admin/PageHeader";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
@@ -50,6 +52,15 @@ import {
 } from "../../redux/slices/magazineSlice";
 import { getRoleName, selectCurrentUser } from "../../redux/slices/authSlice";
 import type { RootState } from "../../redux/store";
+import { slugify } from "../../lib/slug";
+import { resolveMediaUrl } from "../../lib/brand";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "../../components/ui/select";
 
 const CategoriesPage = () => {
   const dispatch = useDispatch();
@@ -59,15 +70,24 @@ const CategoriesPage = () => {
   const canModerate = ["administrator", "editor"].includes(roleName);
   const isContributor = roleName === "contributor";
 
-  const [activeTab, setActiveTab] = useState(
-    canModerate ? "pending" : "approved",
-  );
+  const [activeTab, setActiveTab] = useState("approved");
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingCategory, setEditingCategory] = useState<Category | null>(null);
+  const [categoryToDelete, setCategoryToDelete] = useState<Category | null>(
+    null,
+  );
+  const [deleting, setDeleting] = useState(false);
+  const [rejectingCategory, setRejectingCategory] = useState<Category | null>(
+    null,
+  );
+  const [rejectReason, setRejectReason] = useState("");
 
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
   const [description, setDescription] = useState("");
+  const [sortOrder, setSortOrder] = useState("0");
+  const [coverImageUrl, setCoverImageUrl] = useState("");
+  const [layout, setLayout] = useState("article");
 
   const { data, loading, refetch } = useQuery<GetCategoriesResult>(
     GET_CATEGORIES,
@@ -96,13 +116,7 @@ const CategoriesPage = () => {
 
   useEffect(() => {
     if (name && !editingCategory) {
-      const generatedSlug = name
-        .toLowerCase()
-        .replace(/[^\w\s-]/g, "")
-        .replace(/\s+/g, "-")
-        .replace(/-+/g, "-")
-        .trim();
-      setSlug(generatedSlug);
+      setSlug(slugify(name));
     }
   }, [name, editingCategory]);
 
@@ -112,6 +126,9 @@ const CategoriesPage = () => {
       setName(category.name);
       setSlug(category.slug);
       setDescription(category.description || "");
+      setSortOrder(String(category.sort_order ?? 0));
+      setCoverImageUrl(category.cover_image_url || "");
+      setLayout(category.layout || "article");
     } else {
       resetForm();
     }
@@ -128,11 +145,14 @@ const CategoriesPage = () => {
     setName("");
     setSlug("");
     setDescription("");
+    setSortOrder("0");
+    setCoverImageUrl("");
+    setLayout("article");
   };
 
   const handleSubmit = async () => {
     if (!name.trim()) {
-      toast.error("Category name is required");
+      toast.error("Section name is required");
       return;
     }
 
@@ -150,6 +170,9 @@ const CategoriesPage = () => {
               name,
               slug,
               description: description || undefined,
+              sort_order: Number(sortOrder) || 0,
+              cover_image_url: coverImageUrl || undefined,
+              layout,
             },
           },
         });
@@ -158,7 +181,7 @@ const CategoriesPage = () => {
             (result as { updateCategory: Category }).updateCategory,
           ),
         );
-        toast.success("Category updated successfully");
+        toast.success("Section updated successfully");
       } else {
         const { data: result } = await createCategoryMutation({
           variables: {
@@ -166,6 +189,9 @@ const CategoriesPage = () => {
               name,
               slug,
               description: description || undefined,
+              sort_order: Number(sortOrder) || 0,
+              cover_image_url: coverImageUrl || undefined,
+              layout,
             },
           },
         });
@@ -173,8 +199,8 @@ const CategoriesPage = () => {
         dispatch(addCategory(created));
         toast.success(
           created.status === "pending"
-            ? "Category submitted for admin approval"
-            : "Category created successfully",
+            ? "Section submitted for admin approval"
+            : "Section created successfully",
         );
         if (created.status === "pending" && activeTab !== "pending") {
           setActiveTab("pending");
@@ -183,31 +209,33 @@ const CategoriesPage = () => {
       closeDialog();
       refetch();
     } catch (error) {
-      toast.error("Failed to save category");
+      toast.error("Failed to save section");
       console.error("Save error:", error);
     }
   };
 
-  const handleDelete = async (id: string) => {
-    if (!confirm("Are you sure you want to delete this category?")) return;
-
+  const handleDelete = async () => {
+    if (!categoryToDelete) return;
+    setDeleting(true);
     try {
-      await deleteCategoryMutation({ variables: { id } });
-      dispatch(removeCategory(id));
-      toast.success("Category deleted successfully");
+      await deleteCategoryMutation({ variables: { id: categoryToDelete.id } });
+      dispatch(removeCategory(categoryToDelete.id));
+      toast.success("Section deleted successfully");
+      setCategoryToDelete(null);
       refetch();
     } catch (error) {
-      toast.error("Failed to delete category");
+      toast.error("Failed to delete section");
       console.error("Delete error:", error);
+    } finally {
+      setDeleting(false);
     }
   };
 
-  const handleModerate = async (id: string, action: "approve" | "reject") => {
-    let reason: string | undefined;
-    if (action === "reject") {
-      reason = prompt("Reason for rejection (optional):") || undefined;
-    }
-
+  const handleModerate = async (
+    id: string,
+    action: "approve" | "reject",
+    reason?: string,
+  ) => {
     try {
       const { data: result } = await moderateCategoryMutation({
         variables: {
@@ -221,7 +249,7 @@ const CategoriesPage = () => {
         ),
       );
       toast.success(
-        action === "approve" ? "Category approved" : "Category rejected",
+        action === "approve" ? "Section approved" : "Section rejected",
       );
       refetch();
     } catch (error) {
@@ -237,14 +265,14 @@ const CategoriesPage = () => {
   const renderCategoryCard = (category: Category) => (
     <Card key={category.id} className="hover:shadow-lg transition-shadow">
       <CardHeader>
-        <div className="flex items-start justify-between gap-2">
-          <div className="flex items-center gap-3 min-w-0">
+        <div className="flex flex-col gap-3">
+          <div className="flex items-start gap-3 min-w-0">
             <div className="w-12 h-12 shrink-0 rounded-lg bg-primary/10 flex items-center justify-center">
               <IconFolderOpen className="h-6 w-6 text-primary" />
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <h3 className="text-lg font-semibold truncate">
+                <h3 className="text-lg font-semibold">
                   {category.name}
                 </h3>
                 <Badge
@@ -256,7 +284,13 @@ const CategoriesPage = () => {
                   {category.status || "approved"}
                 </Badge>
               </div>
-              <p className="text-sm text-muted-foreground">/{category.slug}</p>
+              <p className="text-sm text-muted-foreground">
+                /{category.slug}
+                {category.layout ? ` · ${category.layout}` : ""}
+                {typeof category.sort_order === "number"
+                  ? ` · #${category.sort_order}`
+                  : ""}
+              </p>
               {category.creator && (
                 <p className="text-xs text-muted-foreground mt-1">
                   Proposed by {category.creator.display_name}
@@ -264,24 +298,27 @@ const CategoriesPage = () => {
               )}
             </div>
           </div>
-          <div className="flex gap-1 shrink-0">
+          <div className="flex flex-wrap gap-2">
             {canModerate && category.status === "pending" && (
               <>
                 <Button
                   size="sm"
-                  variant="ghost"
-                  title="Approve"
+                  variant="outline"
                   onClick={() => handleModerate(category.id, "approve")}
                 >
-                  <IconCheck className="h-4 w-4 text-green-600" />
+                  <IconCheck className="mr-1.5 h-4 w-4 text-green-600" />
+                  Approve
                 </Button>
                 <Button
                   size="sm"
-                  variant="ghost"
-                  title="Reject"
-                  onClick={() => handleModerate(category.id, "reject")}
+                  variant="outline"
+                  onClick={() => {
+                    setRejectingCategory(category);
+                    setRejectReason("");
+                  }}
                 >
-                  <IconX className="h-4 w-4 text-destructive" />
+                  <IconX className="mr-1.5 h-4 w-4 text-destructive" />
+                  Reject
                 </Button>
               </>
             )}
@@ -289,17 +326,19 @@ const CategoriesPage = () => {
               <>
                 <Button
                   size="sm"
-                  variant="ghost"
+                  variant="outline"
                   onClick={() => openDialog(category)}
                 >
-                  <IconEdit className="h-4 w-4" />
+                  <IconEdit className="mr-1.5 h-4 w-4" />
+                  Edit
                 </Button>
                 <Button
                   size="sm"
-                  variant="ghost"
-                  onClick={() => handleDelete(category.id)}
+                  variant="outline"
+                  onClick={() => setCategoryToDelete(category)}
                 >
-                  <IconTrash className="h-4 w-4 text-red-500" />
+                  <IconTrash className="mr-1.5 h-4 w-4 text-red-500" />
+                  Delete
                 </Button>
               </>
             )}
@@ -325,24 +364,24 @@ const CategoriesPage = () => {
 
   const emptyMessage =
     activeTab === "pending"
-      ? "No pending category proposals."
+      ? "No pending section proposals."
       : activeTab === "rejected"
-        ? "No rejected categories."
-        : "No approved categories yet.";
+        ? "No rejected sections."
+        : "No approved sections yet.";
 
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Categories"
+        title="Magazine Sections"
         subtitle={
           isContributor
-            ? "Propose categories for articles — admin approval required"
-            : "Organize articles and review contributor proposals"
+            ? "Propose magazine sections — admin approval required"
+            : "Manage the public magazine sections and review proposals"
         }
         actions={
           <Button onClick={() => openDialog()}>
             <IconPlus className="mr-2 h-4 w-4" />
-            {isContributor ? "Propose Category" : "Add Category"}
+            {isContributor ? "Propose Section" : "Add Section"}
           </Button>
         }
       />
@@ -357,16 +396,28 @@ const CategoriesPage = () => {
         </TabsList>
 
         <TabsContent value={activeTab} className="mt-6">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {categories.length === 0 ? (
-              <Card className="col-span-full">
-                <CardContent className="py-12 text-center">
-                  <IconFolderOpen className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
-                  <p className="text-muted-foreground">{emptyMessage}</p>
-                </CardContent>
-              </Card>
+          <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+            {categories.filter(
+              (category) => !category.status || category.status === activeTab,
+            ).length === 0 ? (
+              <div className="col-span-full">
+                <EmptyState
+                  icon={<IconFolderOpen className="h-10 w-10" />}
+                  title={emptyMessage}
+                  description="Sections organize doctrine, arts, history, current affairs, and song pieces on the public site."
+                />
+              </div>
             ) : (
-              categories.map(renderCategoryCard)
+              categories
+                .filter(
+                  (category) =>
+                    !category.status || category.status === activeTab,
+                )
+                .slice()
+                .sort(
+                  (a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0),
+                )
+                .map(renderCategoryCard)
             )}
           </div>
         </TabsContent>
@@ -377,17 +428,17 @@ const CategoriesPage = () => {
           <DialogHeader>
             <DialogTitle>
               {editingCategory
-                ? "Edit Category"
+                ? "Edit Section"
                 : isContributor
-                  ? "Propose Category"
-                  : "Add New Category"}
+                  ? "Propose Section"
+                  : "Add New Section"}
             </DialogTitle>
             <DialogDescription>
               {editingCategory
-                ? "Update category information"
+                ? "Update section information"
                 : isContributor
                   ? "Your proposal will be reviewed by an admin before it can be used"
-                  : "Create a new category for organizing articles"}
+                  : "Create a magazine section for the public site"}
             </DialogDescription>
           </DialogHeader>
 
@@ -398,7 +449,7 @@ const CategoriesPage = () => {
                 id="name"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="e.g., Faith, Youth Life, Leadership"
+                placeholder="e.g., መጋቢያዊ መልዕክቶች (ዶክትሪን)"
               />
             </div>
 
@@ -419,9 +470,51 @@ const CategoriesPage = () => {
                 id="description"
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                placeholder="Brief description of this category"
+                placeholder="Brief description of this section"
                 rows={3}
               />
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <Label htmlFor="sortOrder">Sort order</Label>
+                <Input
+                  id="sortOrder"
+                  type="number"
+                  value={sortOrder}
+                  onChange={(e) => setSortOrder(e.target.value)}
+                />
+              </div>
+              <div>
+                <Label htmlFor="layout">Layout</Label>
+                <Select value={layout} onValueChange={setLayout}>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="article">Article</SelectItem>
+                    <SelectItem value="poetry">Poetry</SelectItem>
+                    <SelectItem value="song">Song</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            <div>
+              <Label htmlFor="coverImageUrl">Cover image URL</Label>
+              <Input
+                id="coverImageUrl"
+                value={coverImageUrl}
+                onChange={(e) => setCoverImageUrl(e.target.value)}
+                placeholder="/images/worship.jpg"
+              />
+              {coverImageUrl ? (
+                <img
+                  src={resolveMediaUrl(coverImageUrl)}
+                  alt="Section cover preview"
+                  className="mt-2 h-28 w-full rounded-lg object-cover"
+                />
+              ) : null}
             </div>
           </div>
 
@@ -431,14 +524,83 @@ const CategoriesPage = () => {
             </Button>
             <Button onClick={handleSubmit}>
               {editingCategory
-                ? "Update Category"
+                ? "Update Section"
                 : isContributor
                   ? "Submit for Approval"
-                  : "Create Category"}
+                  : "Create Section"}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <Dialog
+        open={Boolean(rejectingCategory)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setRejectingCategory(null);
+            setRejectReason("");
+          }
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Reject section proposal</DialogTitle>
+            <DialogDescription>
+              Optional note for the contributor who proposed “
+              {rejectingCategory?.name}”.
+            </DialogDescription>
+          </DialogHeader>
+          <div>
+            <Label htmlFor="rejectReason">Reason</Label>
+            <Textarea
+              id="rejectReason"
+              value={rejectReason}
+              onChange={(event) => setRejectReason(event.target.value)}
+              placeholder="Why this section should not be published"
+              rows={3}
+            />
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setRejectingCategory(null);
+                setRejectReason("");
+              }}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={async () => {
+                if (!rejectingCategory) return;
+                await handleModerate(
+                  rejectingCategory.id,
+                  "reject",
+                  rejectReason.trim() || undefined,
+                );
+                setRejectingCategory(null);
+                setRejectReason("");
+              }}
+            >
+              Reject section
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <ConfirmDialog
+        open={Boolean(categoryToDelete)}
+        title="Delete this section?"
+        description={`“${categoryToDelete?.name || "This section"}” will be removed from the magazine. Articles in this section will need a new home.`}
+        confirmLabel="Delete section"
+        destructive
+        loading={deleting}
+        onOpenChange={(open) => {
+          if (!open) setCategoryToDelete(null);
+        }}
+        onConfirm={handleDelete}
+      />
     </div>
   );
 };

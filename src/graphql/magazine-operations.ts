@@ -42,6 +42,7 @@ export const ARTICLE_SUMMARY_FRAGMENT = gql`
     featured
     is_anonymous
     comments_enabled
+    metadata
     created_at
     updated_at
     author {
@@ -60,6 +61,8 @@ export const ARTICLE_SUMMARY_FRAGMENT = gql`
       excerpt
       status
       published_at
+      categories
+      language
     }
   }
 `;
@@ -139,6 +142,9 @@ export const CATEGORY_FRAGMENT = gql`
     name
     slug
     description
+    sort_order
+    cover_image_url
+    layout
     status
     created_by
     reviewed_by

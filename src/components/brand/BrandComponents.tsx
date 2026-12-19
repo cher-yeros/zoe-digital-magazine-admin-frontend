@@ -1,4 +1,5 @@
 import React from "react";
+import { ADMIN_BRAND } from "@/lib/brand";
 import { cn } from "@/lib/utils";
 
 interface BrandLogoProps {
@@ -34,7 +35,7 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
           sizeClasses[size],
         )}
       >
-        ZM
+        {ADMIN_BRAND.mark}
       </div>
       {showText && (
         <span
@@ -43,7 +44,7 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
             textSizeClasses[size],
           )}
         >
-          Zoe Magazine
+          {ADMIN_BRAND.name}
         </span>
       )}
     </div>

@@ -18,6 +18,8 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { ADMIN_BRAND } from "@/lib/brand";
+import { toast } from "sonner";
 
 const Login = () => {
   const navigate = useNavigate();
@@ -152,15 +154,15 @@ const Login = () => {
 
         <div className="relative z-10">
           <div className="flex items-center gap-3">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-gradient text-base font-bold shadow-brand">
-              ZM
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--spark-gold)] font-heading text-lg font-bold text-[var(--brand-navy)] shadow-brand">
+              {ADMIN_BRAND.mark}
             </div>
             <div>
               <div className="font-heading text-xl font-semibold tracking-tight">
-                Zoe Magazine
+                {ADMIN_BRAND.name}
               </div>
               <div className="text-xs uppercase tracking-[0.14em] text-white/55">
-                Admin Portal
+                {ADMIN_BRAND.subtitle}
               </div>
             </div>
           </div>
@@ -168,17 +170,17 @@ const Login = () => {
 
         <div className="relative z-10 max-w-md space-y-5">
           <h2 className="font-heading text-3xl font-semibold leading-tight tracking-tight text-white">
-            Manage articles, issues, and publishing workflows.
+            Manage መልሕቅ articles, sections, and publishing.
           </h2>
           <p className="text-sm leading-relaxed text-white/70">
-            Centralized control for Zoe Digital Magazine — editorial review,
-            media library, and subscriber management in one place.
+            Editorial workspace for the Gotera Youth digital magazine —
+            doctrine, arts, history, current affairs, and song recommendations.
           </p>
           <ul className="space-y-3 text-sm text-white/80">
             {[
-              "Article drafting & editorial review",
-              "Issue planning & category management",
-              "Media library & subscription oversight",
+              "Write and publish Amharic magazine pieces",
+              "Organize sections, issues, and featured stories",
+              "Review submissions, comments, and subscribers",
             ].map((item) => (
               <li key={item} className="flex items-start gap-2.5">
                 <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[var(--spark-gold)]" />
@@ -189,7 +191,7 @@ const Login = () => {
         </div>
 
         <p className="relative z-10 text-xs text-white/40">
-          © {new Date().getFullYear()} Zoe Digital Magazine
+          © {new Date().getFullYear()} መልሕቅ · ጎተራ ሙሉ ወንጌል ወጣቶች
         </p>
       </aside>
 
@@ -201,14 +203,16 @@ const Login = () => {
 
         <div className="mx-auto w-full max-w-md">
           <div className="mb-8 flex items-center gap-3 lg:hidden">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-gradient text-sm font-bold text-white">
-              ZM
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[var(--spark-gold)] font-heading text-base font-bold text-[var(--brand-navy)]">
+              {ADMIN_BRAND.mark}
             </div>
             <div>
               <div className="font-heading text-lg font-semibold text-foreground">
-                Zoe Magazine
+                {ADMIN_BRAND.name}
               </div>
-              <div className="text-xs text-muted-foreground">Admin Portal</div>
+              <div className="text-xs text-muted-foreground">
+                {ADMIN_BRAND.subtitle}
+              </div>
             </div>
           </div>
 
@@ -235,7 +239,7 @@ const Login = () => {
                 <Input
                   id="email"
                   type="email"
-                  placeholder="admin@zoe-magazine.com"
+                  placeholder="you@example.com"
                   value={formData.email}
                   onChange={(e) => handleInputChange("email", e.target.value)}
                   className={`h-11 rounded-md pl-10 ${
@@ -340,15 +344,15 @@ const Login = () => {
               className="font-medium text-primary hover:underline"
               disabled={loading}
               onClick={() => {
-                alert("Please contact your administrator for access.");
+                toast.message("Please contact your administrator for access.");
               }}
             >
               Contact Administrator
             </button>
           </p>
 
-          <p className="mt-4 rounded-md bg-muted/60 px-4 py-2 text-center text-xs text-muted-foreground">
-            Default: admin@zoe-magazine.com / admin123
+          <p className="mt-4 text-center text-xs text-muted-foreground">
+            Use the account provided by your magazine administrator.
           </p>
         </div>
       </div>

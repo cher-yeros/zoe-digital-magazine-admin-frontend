@@ -8,10 +8,11 @@ import {
 } from "@tabler/icons-react";
 import { useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
+import { ConfirmDialog } from "../../components/admin/ConfirmDialog";
+import { EmptyState } from "../../components/admin/EmptyState";
 import { Button } from "../../components/ui/button";
-import { Card, CardContent, CardHeader } from "../../components/ui/card";
+import { Card, CardHeader } from "../../components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -39,14 +40,16 @@ import {
 } from "../../redux/slices/magazineSlice";
 import type { RootState } from "../../redux/store";
 import { PageHeader } from "../../components/admin/PageHeader";
+import { resolveMediaUrl, toDatetimeLocalValue } from "../../lib/brand";
 
 const IssuesPage = () => {
-  const navigate = useNavigate();
   const dispatch = useDispatch();
   const { issues } = useSelector((state: RootState) => state.magazine);
 
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingIssue, setEditingIssue] = useState<any>(null);
+  const [issueToDelete, setIssueToDelete] = useState<Issue | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   // Form state
   const [title, setTitle] = useState("");
@@ -88,7 +91,7 @@ const IssuesPage = () => {
       setEditingIssue(issue);
       setTitle(issue.title);
       setSlug(issue.slug);
-      setPublishedAt(issue.published_at || "");
+      setPublishedAt(toDatetimeLocalValue(issue.published_at));
       setCoverImageUrl(issue.cover_image_url || "");
     } else {
       resetForm();
@@ -157,17 +160,20 @@ const IssuesPage = () => {
     }
   };
 
-  const handleDelete = async (id: string) => {
-    if (confirm("Are you sure you want to delete this issue?")) {
-      try {
-        await deleteIssueMutation({ variables: { id } });
-        dispatch(removeIssue(id));
-        toast.success("Issue deleted successfully");
-        refetch();
-      } catch (error) {
-        toast.error("Failed to delete issue");
-        console.error("Delete error:", error);
-      }
+  const handleDelete = async () => {
+    if (!issueToDelete) return;
+    setDeleting(true);
+    try {
+      await deleteIssueMutation({ variables: { id: issueToDelete.id } });
+      dispatch(removeIssue(issueToDelete.id));
+      toast.success("Issue deleted successfully");
+      setIssueToDelete(null);
+      refetch();
+    } catch (error) {
+      toast.error("Failed to delete issue");
+      console.error("Delete error:", error);
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -191,32 +197,36 @@ const IssuesPage = () => {
       {/* Issues Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {issues.length === 0 ? (
-          <Card className="col-span-full">
-            <CardContent className="py-12 text-center">
-              <IconBook className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
-              <p className="text-muted-foreground">
-                No issues yet. Create your first magazine issue!
-              </p>
-            </CardContent>
-          </Card>
+          <div className="col-span-full">
+            <EmptyState
+              icon={<IconBook className="h-10 w-10" />}
+              title="No issues yet"
+              description="Create the first magazine issue so articles can be grouped for readers."
+              action={
+                <Button onClick={() => openDialog()}>
+                  <IconPlus className="mr-2 h-4 w-4" />
+                  Add Issue
+                </Button>
+              }
+            />
+          </div>
         ) : (
           issues.map((issue) => (
             <Card
               key={issue.id}
-              className="hover:shadow-lg transition-shadow cursor-pointer"
-              onClick={() => navigate(`/admin/issues/${issue.id}`)}
+              className="hover:shadow-lg transition-shadow"
             >
               {issue.cover_image_url && (
                 <div className="aspect-video w-full overflow-hidden rounded-t-lg">
                   <img
-                    src={issue.cover_image_url}
+                    src={resolveMediaUrl(issue.cover_image_url)}
                     alt={issue.title}
                     className="w-full h-full object-cover"
                   />
                 </div>
               )}
               <CardHeader>
-                <div className="flex items-start justify-between">
+                <div className="flex flex-col gap-3">
                   <div className="flex-1">
                     <h3 className="text-lg font-semibold mb-1">
                       {issue.title}
@@ -233,23 +243,22 @@ const IssuesPage = () => {
                       </div>
                     )}
                   </div>
-                  <div
-                    className="flex gap-1"
-                    onClick={(e) => e.stopPropagation()}
-                  >
+                  <div className="flex flex-wrap gap-2">
                     <Button
                       size="sm"
-                      variant="ghost"
+                      variant="outline"
                       onClick={() => openDialog(issue)}
                     >
-                      <IconEdit className="h-4 w-4" />
+                      <IconEdit className="mr-1.5 h-4 w-4" />
+                      Edit
                     </Button>
                     <Button
                       size="sm"
-                      variant="ghost"
-                      onClick={() => handleDelete(issue.id)}
+                      variant="outline"
+                      onClick={() => setIssueToDelete(issue)}
                     >
-                      <IconTrash className="h-4 w-4 text-red-500" />
+                      <IconTrash className="mr-1.5 h-4 w-4 text-red-500" />
+                      Delete
                     </Button>
                   </div>
                 </div>
@@ -280,7 +289,7 @@ const IssuesPage = () => {
                 id="title"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="e.g., January 2025 Edition"
+                placeholder="e.g., መልሕቅ / ታህሳስ 2019"
               />
             </div>
 
@@ -311,8 +320,15 @@ const IssuesPage = () => {
                 id="coverImageUrl"
                 value={coverImageUrl}
                 onChange={(e) => setCoverImageUrl(e.target.value)}
-                placeholder="https://example.com/cover.jpg"
+                placeholder="/images/community.jpg"
               />
+              {coverImageUrl ? (
+                <img
+                  src={resolveMediaUrl(coverImageUrl)}
+                  alt="Issue cover preview"
+                  className="mt-2 h-28 w-full rounded-lg object-cover"
+                />
+              ) : null}
             </div>
           </div>
 
@@ -326,6 +342,19 @@ const IssuesPage = () => {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <ConfirmDialog
+        open={Boolean(issueToDelete)}
+        title="Delete this issue?"
+        description={`“${issueToDelete?.title || "This issue"}” will be removed. Articles stay in the archive, but they will no longer belong to this issue.`}
+        confirmLabel="Delete issue"
+        destructive
+        loading={deleting}
+        onOpenChange={(open) => {
+          if (!open) setIssueToDelete(null);
+        }}
+        onConfirm={handleDelete}
+      />
     </div>
   );
 };

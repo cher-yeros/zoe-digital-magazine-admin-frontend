@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from "@apollo/client/react";
 import { IconCheck, IconClock, IconEye, IconX } from "@tabler/icons-react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
@@ -15,10 +15,27 @@ import {
   TabsTrigger,
 } from "../../components/ui/tabs";
 import {
+  GET_CATEGORIES,
   GET_SUBMISSIONS,
   REVIEW_REVISION,
 } from "../../graphql/magazine-operations";
-import type { GetSubmissionsResult } from "../../types/magazine-graphql";
+import type {
+  GetCategoriesResult,
+  GetSubmissionsResult,
+} from "../../types/magazine-graphql";
+import { ConfirmDialog } from "../../components/admin/ConfirmDialog";
+import { EmptyState } from "../../components/admin/EmptyState";
+import { parseStringList } from "../../lib/slug";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "../../components/ui/dialog";
+import { Label } from "../../components/ui/label";
+import { Textarea } from "../../components/ui/textarea";
 import type { Article } from "../../redux/slices/magazineSlice";
 import {
   setArticlesLoading,
@@ -38,8 +55,18 @@ const SubmissionsPage = () => {
   const canDecideSubmissions = ["administrator", "editor"].includes(roleName);
 
   const [activeTab, setActiveTab] = useState("submitted");
+  const [rejectRevisionId, setRejectRevisionId] = useState<string | null>(null);
+  const [rejectReason, setRejectReason] = useState("");
+  const [approveRevisionId, setApproveRevisionId] = useState<string | null>(
+    null,
+  );
+  const [approving, setApproving] = useState(false);
 
   // GraphQL Query
+  const { data: categoriesData } = useQuery<GetCategoriesResult>(GET_CATEGORIES, {
+    variables: { filter: { status: "approved" } },
+  });
+
   const { data, loading, refetch } = useQuery<GetSubmissionsResult>(
     GET_SUBMISSIONS,
     {
@@ -75,52 +102,67 @@ const SubmissionsPage = () => {
     navigate(`/admin/articles/${articleId}/review/${revisionId}`);
   };
 
-  const handleQuickApprove = async (revisionId: string) => {
-    if (confirm("Are you sure you want to approve this submission?")) {
-      try {
-        await reviewRevisionMutation({
-          variables: {
-            id: revisionId,
-            input: {
-              action: "approve",
-              comments: [],
-            },
+  const handleQuickApprove = async () => {
+    if (!approveRevisionId) return;
+    setApproving(true);
+    try {
+      await reviewRevisionMutation({
+        variables: {
+          id: approveRevisionId,
+          input: {
+            action: "approve",
+            comments: [],
           },
-        });
-        toast.success("Submission approved successfully");
-        refetch();
-      } catch (error) {
-        toast.error("Failed to approve submission");
-        console.error("Approve error:", error);
-      }
+        },
+      });
+      toast.success("Submission approved successfully");
+      setApproveRevisionId(null);
+      refetch();
+    } catch (error) {
+      toast.error("Failed to approve submission");
+      console.error("Approve error:", error);
+    } finally {
+      setApproving(false);
     }
   };
 
-  const handleQuickReject = async (revisionId: string) => {
-    const reason = prompt("Enter rejection reason:");
-    if (reason) {
-      try {
-        await reviewRevisionMutation({
-          variables: {
-            id: revisionId,
-            input: {
-              action: "reject",
-              comments: [
-                {
-                  content: reason,
-                },
-              ],
-            },
+  const handleQuickReject = async () => {
+    if (!rejectRevisionId || !rejectReason.trim()) {
+      toast.error("Please enter a rejection reason");
+      return;
+    }
+    try {
+      await reviewRevisionMutation({
+        variables: {
+          id: rejectRevisionId,
+          input: {
+            action: "reject",
+            comments: [
+              {
+                content: rejectReason.trim(),
+              },
+            ],
           },
-        });
-        toast.success("Submission rejected");
-        refetch();
-      } catch (error) {
-        toast.error("Failed to reject submission");
-        console.error("Reject error:", error);
-      }
+        },
+      });
+      toast.success("Submission rejected");
+      setRejectRevisionId(null);
+      setRejectReason("");
+      refetch();
+    } catch (error) {
+      toast.error("Failed to reject submission");
+      console.error("Reject error:", error);
     }
   };
+
+  const categoryNames = useMemo(() => {
+    const map = new Map<string, string>();
+    categoriesData?.categories?.forEach((category) => {
+      map.set(category.id, category.name);
+      if (category.slug) map.set(category.slug, category.name);
+    });
+    return map;
+  }, [categoriesData]);
 
   const getStatusBadge = (status: string) => {
     return (
@@ -137,14 +179,11 @@ const SubmissionsPage = () => {
   const renderSubmissionsList = () => {
     if (submissions.length === 0) {
       return (
-        <Card>
-          <CardContent className="py-12 text-center">
-            <IconClock className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
-            <p className="text-muted-foreground">
-              No submissions in this category
-            </p>
-          </CardContent>
-        </Card>
+        <EmptyState
+          icon={<IconClock className="h-10 w-10" />}
+          title="Nothing in this queue"
+          description="New submissions will appear here when contributors send work for review."
+        />
       );
     }
 
@@ -180,15 +219,22 @@ const SubmissionsPage = () => {
                 <span>
                   Submitted {new Date(article.created_at).toLocaleDateString()}
                 </span>
-                {article.current_revision?.categories &&
-                  article.current_revision.categories.length > 0 && (
-                    <>
-                      <span>•</span>
-                      <span>
-                        {article.current_revision.categories.join(", ")}
-                      </span>
-                    </>
-                  )}
+                {parseStringList(article.current_revision?.categories).length >
+                  0 && (
+                  <>
+                    <span>•</span>
+                    <span>
+                      {[
+                        ...new Set(
+                          parseStringList(article.current_revision?.categories),
+                        ),
+                      ]
+                        .map((token) => categoryNames.get(token))
+                        .filter((name): name is string => Boolean(name))
+                        .join(" · ") || "Unassigned"}
+                    </span>
+                  </>
+                )}
               </div>
             </div>
 
@@ -212,20 +258,27 @@ const SubmissionsPage = () => {
                       variant="outline"
                       className="text-green-600 hover:text-green-700"
                       onClick={() =>
-                        handleQuickApprove(article.current_revision?.id || "")
+                        setApproveRevisionId(
+                          article.current_revision?.id || "",
+                        )
                       }
                     >
-                      <IconCheck className="h-4 w-4" />
+                      <IconCheck className="mr-1 h-4 w-4" />
+                      Approve
                     </Button>
                     <Button
                       size="sm"
                       variant="outline"
                       className="text-red-600 hover:text-red-700"
-                      onClick={() =>
-                        handleQuickReject(article.current_revision?.id || "")
-                      }
+                      onClick={() => {
+                        setRejectRevisionId(
+                          article.current_revision?.id || "",
+                        );
+                        setRejectReason("");
+                      }}
                     >
-                      <IconX className="h-4 w-4" />
+                      <IconX className="mr-1 h-4 w-4" />
+                      Reject
                     </Button>
                   </>
                 )}
@@ -283,6 +336,62 @@ const SubmissionsPage = () => {
           {renderSubmissionsList()}
         </TabsContent>
       </Tabs>
+
+      <Dialog
+        open={Boolean(rejectRevisionId)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setRejectRevisionId(null);
+            setRejectReason("");
+          }
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Reject submission</DialogTitle>
+            <DialogDescription>
+              Tell the contributor what needs to change before this piece can
+              move forward.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2">
+            <Label htmlFor="rejectReason">Reason</Label>
+            <Textarea
+              id="rejectReason"
+              value={rejectReason}
+              onChange={(event) => setRejectReason(event.target.value)}
+              rows={4}
+              placeholder="Share the editorial reason for rejection"
+            />
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setRejectRevisionId(null);
+                setRejectReason("");
+              }}
+            >
+              Cancel
+            </Button>
+            <Button variant="destructive" onClick={handleQuickReject}>
+              Reject submission
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <ConfirmDialog
+        open={Boolean(approveRevisionId)}
+        title="Approve this submission?"
+        description="The piece will move to approved and can then be published to the public magazine."
+        confirmLabel="Approve"
+        loading={approving}
+        onOpenChange={(open) => {
+          if (!open) setApproveRevisionId(null);
+        }}
+        onConfirm={handleQuickApprove}
+      />
     </div>
   );
 };

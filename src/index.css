@@ -9,8 +9,8 @@
   --radius-lg: calc(var(--radius) + 2px);
   --radius-xl: calc(var(--radius) + 4px);
   --radius-2xl: calc(var(--radius) + 8px);
-  --font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
-  --font-heading: "Outfit", "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", "Noto Sans Ethiopic", system-ui, sans-serif;
+  --font-heading: "Outfit", "Noto Serif Ethiopic", "Noto Sans Ethiopic", "Plus Jakarta Sans", system-ui, sans-serif;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -105,8 +105,8 @@
   --sidebar-ring: #c9a23a;
 
   --heading-color: #0b1f3a;
-  --header-height: 74px;
-  --sidebar-width: 280px;
+  --header-height: 72px;
+  --sidebar-width: 256px;
 }
 
 .dark {
@@ -170,6 +170,12 @@
   #root {
     height: 100%;
   }
+  input,
+  textarea,
+  select,
+  button {
+    font-family: inherit;
+  }
   h1,
   h2,
   h3,
@@ -177,7 +183,7 @@
   h5,
   h6 {
     font-family: var(--font-heading);
-    letter-spacing: -0.02em;
+    letter-spacing: 0;
   }
 }
 
