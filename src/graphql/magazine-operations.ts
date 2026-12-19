@@ -787,6 +787,15 @@ export const CONFIRM_MEDIA_UPLOAD = gql`
   ${MEDIA_FRAGMENT}
 `;
 
+export const UPLOAD_MEDIA = gql`
+  mutation UploadMedia($input: UploadMediaInput!) {
+    uploadMedia(input: $input) {
+      ...MediaFragment
+    }
+  }
+  ${MEDIA_FRAGMENT}
+`;
+
 export const GET_MEDIA = gql`
   query GetMedia($pagination: PaginationInput) {
     media(pagination: $pagination) {

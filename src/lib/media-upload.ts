@@ -1,9 +1,5 @@
 import client from "@/lib/apollo";
-import {
-  CONFIRM_MEDIA_UPLOAD,
-  GET_MEDIA_SIGN_URL,
-} from "@/graphql/magazine-operations";
-import { store } from "@/redux/store";
+import { UPLOAD_MEDIA } from "@/graphql/magazine-operations";
 
 export type UploadedMedia = {
   id: string;
@@ -12,16 +8,8 @@ export type UploadedMedia = {
   size_bytes: number;
 };
 
-type MediaSignResult = {
-  getMediaSignUrl: {
-    upload_url: string;
-    key: string;
-    expires_in: number;
-  };
-};
-
-type ConfirmMediaResult = {
-  confirmMediaUpload: UploadedMedia;
+type UploadMediaResult = {
+  uploadMedia: UploadedMedia;
 };
 
 const ALLOWED_TYPES = new Set([
@@ -33,6 +21,19 @@ const ALLOWED_TYPES = new Set([
 
 const MAX_SIZE_BYTES = 10 * 1024 * 1024;
 
+async function fileToBase64(file: File): Promise<string> {
+  const buffer = await file.arrayBuffer();
+  const bytes = new Uint8Array(buffer);
+  const chunkSize = 0x8000;
+  let binary = "";
+
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+  }
+
+  return btoa(binary);
+}
+
 export async function uploadMediaFile(file: File): Promise<UploadedMedia> {
   if (!ALLOWED_TYPES.has(file.type)) {
     throw new Error("Only JPEG, PNG, GIF, and WebP images are allowed");
@@ -42,51 +43,20 @@ export async function uploadMediaFile(file: File): Promise<UploadedMedia> {
     throw new Error("Image must be 10MB or smaller");
   }
 
-  const { data: signData } = await client.mutate<MediaSignResult>({
-    mutation: GET_MEDIA_SIGN_URL,
+  const { data } = await client.mutate<UploadMediaResult>({
+    mutation: UPLOAD_MEDIA,
     variables: {
       input: {
         filename: file.name,
         content_type: file.type,
-        size: file.size,
+        data_base64: await fileToBase64(file),
       },
     },
   });
 
-  const signed = signData?.getMediaSignUrl;
-  if (!signed?.upload_url || !signed.key) {
-    throw new Error("Failed to get upload URL");
-  }
-
-  const token = store.getState().auth?.accessToken;
-  const uploadResponse = await fetch(signed.upload_url, {
-    method: "PUT",
-    headers: {
-      "Content-Type": file.type || "application/octet-stream",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
-    body: file,
-  });
-
-  if (!uploadResponse.ok) {
-    const message = await uploadResponse.text().catch(() => "");
-    throw new Error(message || "Failed to upload image");
-  }
-
-  const { data: confirmData } = await client.mutate<ConfirmMediaResult>({
-    mutation: CONFIRM_MEDIA_UPLOAD,
-    variables: {
-      input: {
-        key: signed.key,
-        mime_type: file.type,
-        size_bytes: file.size,
-      },
-    },
-  });
-
-  const media = confirmData?.confirmMediaUpload;
+  const media = data?.uploadMedia;
   if (!media?.url) {
-    throw new Error("Failed to confirm media upload");
+    throw new Error("Failed to upload image");
   }
 
   return media;
