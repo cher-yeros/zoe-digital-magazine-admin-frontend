@@ -60,7 +60,12 @@ import {
 import type { RootState } from "../../redux/store";
 import { PageHeader } from "../../components/admin/PageHeader";
 import { badgeClassFor, roleBadgeClass } from "../../lib/status-colors";
-import { uploadMediaFile } from "../../lib/media-upload";
+import {
+  assertUploadableImage,
+  createLocalImagePreview,
+  revokeLocalImagePreview,
+  uploadMediaFile,
+} from "../../lib/media-upload";
 
 function getErrorMessage(error: unknown, fallback: string): string {
   const err = error as {
@@ -92,11 +97,13 @@ const UsersManagementPage = () => {
   const [displayName, setDisplayName] = useState("");
   const [bio, setBio] = useState("");
   const [avatarUrl, setAvatarUrl] = useState("");
+  const [avatarLocalPreview, setAvatarLocalPreview] = useState("");
   const [selectedRole, setSelectedRole] = useState("");
   const [isActive, setIsActive] = useState(true);
   const [inviteEmail, setInviteEmail] = useState("");
   const [avatarUploading, setAvatarUploading] = useState(false);
   const avatarFileRef = useRef<HTMLInputElement>(null);
+  const avatarLocalPreviewRef = useRef("");
 
   // GraphQL Queries
   const { data, loading, refetch } = useQuery<GetUsersResult>(GET_USERS, {
@@ -147,6 +154,7 @@ const UsersManagementPage = () => {
       setPhone(user.phone || "");
       setDisplayName(user.display_name);
       setBio(user.bio || "");
+      setAvatarPreview("");
       setAvatarUrl(user.avatar_url || "");
       setSelectedRole(user.role.id);
       setIsActive(user.is_active);
@@ -162,11 +170,24 @@ const UsersManagementPage = () => {
     resetForm();
   };
 
+  const setAvatarPreview = (next: string) => {
+    revokeLocalImagePreview(avatarLocalPreviewRef.current);
+    avatarLocalPreviewRef.current = next.startsWith("blob:") ? next : "";
+    setAvatarLocalPreview(avatarLocalPreviewRef.current);
+  };
+
+  useEffect(() => {
+    return () => {
+      revokeLocalImagePreview(avatarLocalPreviewRef.current);
+    };
+  }, []);
+
   const resetForm = () => {
     setEmail("");
     setPhone("");
     setDisplayName("");
     setBio("");
+    setAvatarPreview("");
     setAvatarUrl("");
     setSelectedRole("");
     setIsActive(true);
@@ -175,11 +196,21 @@ const UsersManagementPage = () => {
   const handleAvatarFile = async (file: File | null) => {
     if (!file) return;
     try {
-      setAvatarUploading(true);
+      assertUploadableImage(file);
+    } catch (error) {
+      toast.error(getErrorMessage(error, "Failed to upload photo"));
+      return;
+    }
+
+    setAvatarPreview(createLocalImagePreview(file));
+    setAvatarUploading(true);
+    try {
       const media = await uploadMediaFile(file);
       setAvatarUrl(media.url);
+      setAvatarPreview("");
       toast.success("Photo uploaded");
     } catch (error) {
+      setAvatarPreview("");
       toast.error(getErrorMessage(error, "Failed to upload photo"));
     } finally {
       setAvatarUploading(false);
@@ -187,6 +218,11 @@ const UsersManagementPage = () => {
   };
 
   const handleSubmit = async () => {
+    if (avatarUploading) {
+      toast.error("Wait for the photo to finish uploading");
+      return;
+    }
+
     if (!displayName.trim()) {
       toast.error("Display name is required");
       return;
@@ -563,9 +599,9 @@ const UsersManagementPage = () => {
               <div className="mt-2 flex items-center gap-4">
                 <div className="relative">
                   <div className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-full bg-primary/10 text-lg font-semibold">
-                    {avatarUrl ? (
+                    {avatarLocalPreview || avatarUrl ? (
                       <img
-                        src={avatarUrl}
+                        src={avatarLocalPreview || avatarUrl}
                         alt={displayName || "Author"}
                         className="h-full w-full object-cover"
                       />
@@ -602,7 +638,10 @@ const UsersManagementPage = () => {
                 <div className="min-w-0 flex-1">
                   <Input
                     value={avatarUrl}
-                    onChange={(e) => setAvatarUrl(e.target.value)}
+                    onChange={(e) => {
+                      setAvatarPreview("");
+                      setAvatarUrl(e.target.value);
+                    }}
                     placeholder="Photo URL or upload an image"
                   />
                 </div>
@@ -654,7 +693,10 @@ const UsersManagementPage = () => {
             >
               Cancel
             </Button>
-            <Button onClick={handleSubmit} disabled={isSubmitting}>
+            <Button
+              onClick={handleSubmit}
+              disabled={isSubmitting || avatarUploading}
+            >
               {isSubmitting ? (
                 <>
                   <IconLoader2 className="mr-2 h-4 w-4 animate-spin" />

@@ -22,7 +22,12 @@ import {
 } from "../../graphql/magazine-operations";
 import { useLogout } from "../../hooks/useGraphQL";
 import { resolveMediaUrl } from "../../lib/brand";
-import { uploadMediaFile } from "../../lib/media-upload";
+import {
+  assertUploadableImage,
+  createLocalImagePreview,
+  revokeLocalImagePreview,
+  uploadMediaFile,
+} from "../../lib/media-upload";
 import { useAppDispatch } from "../../redux/hooks";
 import { getRoleName, updateCurrentUser } from "../../redux/slices/authSlice";
 import { useAuth } from "../../redux/useAuth";
@@ -71,8 +76,10 @@ const ProfilePage = () => {
   const [displayName, setDisplayName] = useState("");
   const [bio, setBio] = useState("");
   const [avatarUrl, setAvatarUrl] = useState("");
+  const [avatarLocalPreview, setAvatarLocalPreview] = useState("");
   const [showUrlField, setShowUrlField] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const avatarLocalPreviewRef = useRef("");
   const [logoutOpen, setLogoutOpen] = useState(false);
 
   const { data, loading, refetch } = useQuery<MeResult>(GET_CURRENT_USER, {
@@ -89,7 +96,13 @@ const ProfilePage = () => {
     setAvatarUrl(me.avatar_url || "");
   }, [me]);
 
-  const previewUrl = resolveMediaUrl(avatarUrl);
+  useEffect(() => {
+    return () => {
+      revokeLocalImagePreview(avatarLocalPreviewRef.current);
+    };
+  }, []);
+
+  const previewUrl = avatarLocalPreview || resolveMediaUrl(avatarUrl);
   const roleLabel = me?.role?.name || getRoleName(authUser) || "contributor";
   const isAuthorFacing = roleLabel.toLowerCase() === "contributor";
   const contact = me?.email || me?.phone || "No contact on file";
@@ -103,15 +116,31 @@ const ProfilePage = () => {
     );
   }, [avatarUrl, bio, displayName, me]);
 
+  const setAvatarPreview = (next: string) => {
+    revokeLocalImagePreview(avatarLocalPreviewRef.current);
+    avatarLocalPreviewRef.current = next.startsWith("blob:") ? next : "";
+    setAvatarLocalPreview(avatarLocalPreviewRef.current);
+  };
+
   const handleAvatarFile = async (file: File | null) => {
     if (!file) return;
 
     try {
-      setUploading(true);
+      assertUploadableImage(file);
+    } catch (error) {
+      toast.error(getErrorMessage(error, "Failed to upload photo"));
+      return;
+    }
+
+    setAvatarPreview(createLocalImagePreview(file));
+    setUploading(true);
+    try {
       const media = await uploadMediaFile(file);
       setAvatarUrl(media.url);
+      setAvatarPreview("");
       toast.success("Photo uploaded. Save to keep it on your profile.");
     } catch (error) {
+      setAvatarPreview("");
       toast.error(getErrorMessage(error, "Failed to upload photo"));
     } finally {
       setUploading(false);

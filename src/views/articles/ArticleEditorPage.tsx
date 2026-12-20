@@ -57,7 +57,12 @@ import { useMutation, useQuery } from "@apollo/client/react";
 import { PageHeader } from "../../components/admin/PageHeader";
 import { parseMetadata, parseStringList, slugify } from "../../lib/slug";
 import { resolveMediaUrl } from "../../lib/brand";
-import { uploadMediaFile } from "../../lib/media-upload";
+import {
+  assertUploadableImage,
+  createLocalImagePreview,
+  revokeLocalImagePreview,
+  uploadMediaFile,
+} from "../../lib/media-upload";
 
 type ReviewCommentItem = {
   id: string;
@@ -112,7 +117,13 @@ const ArticleEditorPage = () => {
   const [scheduledFor, setScheduledFor] = useState("");
   const [language, setLanguage] = useState("am");
   const [coverImageUrl, setCoverImageUrl] = useState("");
+  const [coverLocalPreview, setCoverLocalPreview] = useState("");
   const [coverUploading, setCoverUploading] = useState(false);
+  const [bodyPhotoUploading, setBodyPhotoUploading] = useState(false);
+  const coverLocalPreviewRef = useRef("");
+  const mediaUploading = coverUploading || bodyPhotoUploading;
+  const coverPreviewSrc =
+    coverLocalPreview || (coverImageUrl ? resolveMediaUrl(coverImageUrl) : "");
   const [showCoverUrlField, setShowCoverUrlField] = useState(false);
   const coverFileRef = useRef<HTMLInputElement>(null);
   const [contentType, setContentType] = useState("article");
@@ -191,6 +202,9 @@ const ArticleEditorPage = () => {
       setEditorNotes(revision?.editor_notes || "");
       setScheduledFor(revision?.scheduled_for || "");
       setLanguage(revision?.language || "am");
+      revokeLocalImagePreview(coverLocalPreviewRef.current);
+      coverLocalPreviewRef.current = "";
+      setCoverLocalPreview("");
       setCoverImageUrl(String(metadata.cover_image_url || ""));
       setContentType(String(metadata.content_type || "article"));
       setAuthorLabel(String(metadata.author_label || ""));
@@ -216,21 +230,52 @@ const ArticleEditorPage = () => {
     }
   }, [title, isEditMode, canAuthorArticles]);
 
+  const setCoverPreview = (next: string) => {
+    revokeLocalImagePreview(coverLocalPreviewRef.current);
+    coverLocalPreviewRef.current = next.startsWith("blob:") ? next : "";
+    setCoverLocalPreview(coverLocalPreviewRef.current);
+  };
+
+  useEffect(() => {
+    return () => {
+      revokeLocalImagePreview(coverLocalPreviewRef.current);
+    };
+  }, []);
+
   const handleCoverFile = async (file: File | null) => {
     if (!file) return;
 
     try {
-      setCoverUploading(true);
+      assertUploadableImage(file);
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "Failed to upload cover image",
+      );
+      return;
+    }
+
+    const localPreview = createLocalImagePreview(file);
+    setCoverPreview(localPreview);
+    setCoverUploading(true);
+
+    try {
       const media = await uploadMediaFile(file);
       setCoverImageUrl(media.url);
+      setCoverPreview("");
       toast.success("Cover image uploaded. Save to keep it on the article.");
     } catch (error) {
+      setCoverPreview("");
       toast.error(
         error instanceof Error ? error.message : "Failed to upload cover image",
       );
     } finally {
       setCoverUploading(false);
     }
+  };
+
+  const clearCoverImage = () => {
+    setCoverPreview("");
+    setCoverImageUrl("");
   };
 
   const handleAddTag = (e: React.KeyboardEvent) => {
@@ -258,8 +303,13 @@ const ArticleEditorPage = () => {
       return null;
     }
 
-    if (coverUploading) {
-      toast.error("Wait for the cover image to finish uploading");
+    if (mediaUploading) {
+      toast.error("Wait for the image upload to finish");
+      return null;
+    }
+
+    if (/blob:/i.test(body)) {
+      toast.error("Wait for the image upload to finish");
       return null;
     }
 
@@ -510,7 +560,7 @@ const ArticleEditorPage = () => {
                     variant="outline"
                     onClick={handleDraft}
                     disabled={
-                      creating || updating || publishing || coverUploading
+                      creating || updating || publishing || mediaUploading
                     }
                   >
                     <IconDeviceFloppy className="mr-2 h-4 w-4" />
@@ -520,7 +570,7 @@ const ArticleEditorPage = () => {
                     variant="outline"
                     onClick={handleSubmit}
                     disabled={
-                      creating || updating || publishing || coverUploading
+                      creating || updating || publishing || mediaUploading
                     }
                   >
                     <IconSend className="mr-2 h-4 w-4" />
@@ -530,7 +580,7 @@ const ArticleEditorPage = () => {
                     <Button
                       onClick={handlePublish}
                       disabled={
-                        creating || updating || publishing || coverUploading
+                        creating || updating || publishing || mediaUploading
                       }
                     >
                       <IconRocket className="mr-2 h-4 w-4" />
@@ -601,6 +651,7 @@ const ArticleEditorPage = () => {
                 <RichTextEditor
                   value={body}
                   onChange={setBody}
+                  onUploadingChange={setBodyPhotoUploading}
                   readOnly={isReviewOnly}
                 />
               </div>
@@ -858,30 +909,24 @@ const ArticleEditorPage = () => {
                       disabled={coverUploading}
                       className="relative flex min-h-32 w-full flex-col items-center justify-center overflow-hidden rounded-lg border border-dashed border-border bg-muted/20 text-left transition hover:border-primary/40 hover:bg-muted/40 disabled:cursor-wait disabled:opacity-70"
                     >
-                      {coverImageUrl ? (
+                      {coverPreviewSrc ? (
                         <img
-                          src={resolveMediaUrl(coverImageUrl)}
+                          src={coverPreviewSrc}
                           alt="Cover preview"
                           className="h-36 w-full object-cover"
                         />
                       ) : (
                         <div className="flex flex-col items-center gap-2 px-4 py-8 text-center">
-                          {coverUploading ? (
-                            <IconLoader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-                          ) : (
-                            <IconPhoto className="h-6 w-6 text-muted-foreground" />
-                          )}
+                          <IconPhoto className="h-6 w-6 text-muted-foreground" />
                           <p className="text-sm font-medium text-foreground">
-                            {coverUploading
-                              ? "Uploading cover…"
-                              : "Upload a cover image"}
+                            Upload a cover image
                           </p>
                           <p className="text-xs text-muted-foreground">
                             JPEG, PNG, GIF, or WebP up to 10MB
                           </p>
                         </div>
                       )}
-                      {coverUploading && coverImageUrl ? (
+                      {coverUploading && coverPreviewSrc ? (
                         <div className="absolute inset-0 flex items-center justify-center bg-background/70">
                           <IconLoader2 className="h-6 w-6 animate-spin text-primary" />
                         </div>
@@ -900,14 +945,14 @@ const ArticleEditorPage = () => {
                         ) : (
                           <IconUpload className="mr-2 h-4 w-4" />
                         )}
-                        {coverImageUrl ? "Change image" : "Upload image"}
+                        {coverPreviewSrc ? "Change image" : "Upload image"}
                       </Button>
-                      {coverImageUrl ? (
+                      {coverPreviewSrc ? (
                         <Button
                           type="button"
                           variant="ghost"
                           size="sm"
-                          onClick={() => setCoverImageUrl("")}
+                          onClick={clearCoverImage}
                           disabled={coverUploading}
                         >
                           <IconTrash className="mr-2 h-4 w-4 text-destructive" />
@@ -921,7 +966,10 @@ const ArticleEditorPage = () => {
                         <Input
                           id="coverImageUrl"
                           value={coverImageUrl}
-                          onChange={(e) => setCoverImageUrl(e.target.value)}
+                          onChange={(e) => {
+                            setCoverPreview("");
+                            setCoverImageUrl(e.target.value);
+                          }}
                           placeholder="/images/worship.jpg or uploaded image URL"
                         />
                       </div>

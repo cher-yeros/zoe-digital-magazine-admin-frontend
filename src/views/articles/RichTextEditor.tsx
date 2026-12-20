@@ -17,7 +17,12 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
-import { uploadMediaFile } from "@/lib/media-upload";
+import {
+  assertUploadableImage,
+  createLocalImagePreview,
+  revokeLocalImagePreview,
+  uploadMediaFile,
+} from "@/lib/media-upload";
 import Heading, { type Level } from "@tiptap/extension-heading";
 import Image from "@tiptap/extension-image";
 import Link from "@tiptap/extension-link";
@@ -25,7 +30,7 @@ import Placeholder from "@tiptap/extension-placeholder";
 import TextAlign from "@tiptap/extension-text-align";
 import Underline from "@tiptap/extension-underline";
 import { BubbleMenu } from "@tiptap/react/menus";
-import { EditorContent, useEditor } from "@tiptap/react";
+import { EditorContent, useEditor, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import {
   AlignCenter,
@@ -54,8 +59,46 @@ type RichTextEditorProps = {
   value: string;
   onChange: (value: string) => void;
   onSave?: () => void;
+  onUploadingChange?: (uploading: boolean) => void;
   readOnly?: boolean;
 };
+
+function replaceImageSrc(editor: Editor, from: string, to: string) {
+  const { state, view } = editor;
+  let transaction = state.tr;
+  let changed = false;
+
+  state.doc.descendants((node, pos) => {
+    if (node.type.name === "image" && node.attrs.src === from) {
+      transaction = transaction.setNodeMarkup(pos, undefined, {
+        ...node.attrs,
+        src: to,
+      });
+      changed = true;
+    }
+  });
+
+  if (changed) {
+    view.dispatch(transaction);
+  }
+}
+
+function removeImageSrc(editor: Editor, src: string) {
+  const matches: Array<{ pos: number; size: number }> = [];
+  editor.state.doc.descendants((node, pos) => {
+    if (node.type.name === "image" && node.attrs.src === src) {
+      matches.push({ pos, size: node.nodeSize });
+    }
+  });
+
+  if (!matches.length) return;
+
+  let transaction = editor.state.tr;
+  for (const match of matches.reverse()) {
+    transaction = transaction.delete(match.pos, match.pos + match.size);
+  }
+  editor.view.dispatch(transaction);
+}
 
 function normalizeEditorHtml(html: string) {
   const trimmed = (html || "").trim();
@@ -99,6 +142,7 @@ function ToolbarButton({
 export default function RichTextEditor({
   value,
   onChange,
+  onUploadingChange,
   readOnly = false,
 }: RichTextEditorProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -174,11 +218,7 @@ export default function RichTextEditor({
 
     // Keep in-progress typing, but always restore loaded article HTML
     // if the editor is still empty after the parent value arrives.
-    if (
-      hydrated.current &&
-      editor.isFocused &&
-      normalizeEditorHtml(current)
-    ) {
+    if (hydrated.current && editor.isFocused && normalizeEditorHtml(current)) {
       return;
     }
 
@@ -187,6 +227,10 @@ export default function RichTextEditor({
     applyingExternalValue.current = false;
     hydrated.current = true;
   }, [editor, value]);
+
+  useEffect(() => {
+    onUploadingChange?.(uploading);
+  }, [onUploadingChange, uploading]);
 
   if (!editor) {
     return (
@@ -238,18 +282,37 @@ export default function RichTextEditor({
   ) => {
     const file = event.target.files?.[0];
     event.target.value = "";
-    if (!file) return;
+    if (!file || !editor) return;
 
-    setUploading(true);
     try {
-      const media = await uploadMediaFile(file);
-      editor.chain().focus().setImage({ src: media.url, alt: file.name }).run();
-      toast.success("Photo added to article");
+      assertUploadableImage(file);
     } catch (error) {
       toast.error(
         error instanceof Error ? error.message : "Failed to upload photo",
       );
+      return;
+    }
+
+    const localPreview = createLocalImagePreview(file);
+    editor
+      .chain()
+      .focus()
+      .setImage({ src: localPreview, alt: file.name })
+      .run();
+    setUploading(true);
+    try {
+      const media = await uploadMediaFile(file);
+      replaceImageSrc(editor, localPreview, media.url);
+      onChange(editor.getHTML());
+      toast.success("Photo added to article");
+    } catch (error) {
+      removeImageSrc(editor, localPreview);
+      onChange(editor.getHTML());
+      toast.error(
+        error instanceof Error ? error.message : "Failed to upload photo",
+      );
     } finally {
+      revokeLocalImagePreview(localPreview);
       setUploading(false);
     }
   };
